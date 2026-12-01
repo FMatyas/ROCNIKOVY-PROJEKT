@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 import os
+import re
 import time
 from typing import Optional
 
@@ -59,6 +60,7 @@ APPWRITE_API_KEY = os.getenv(
     "46fb4787a4b51b5c48a3d707ce3110e46dc3710924c02f906e27fcb621b35c23f589f756671bc49deaedfadf712694db55b3776a4b3788c052f5108f745d6f7f9f0303e405fb1e2c078f0640910c9e94742bd726931df43c9e4366680148eac33c50ff2ea7d9e7331b668bff53eb5bd0e7f2ef07000e133d1d1a0eba6c001a60",
 ).strip()
 
+DEFAULT_MDCR_API_URL = "https://api.dataovozidlech.cz/api/vehicletechnicaldata/v2"
 DEFAULT_MDCR_API_KEY = "UL48f06jWdtL6rlTEcVx9Mgehx8DoGY5"
 
 _CONFIG_CACHE: dict = {"expires_at": 0.0, "data": None}
@@ -98,9 +100,9 @@ def _load_mdcr_config(force_refresh: bool = False) -> dict:
         return _CONFIG_CACHE["data"]
 
     fallback = {
-        "mdcr_api_url": os.getenv("MDCR_API_URL", "").strip(),
+        "mdcr_api_url": os.getenv("MDCR_API_URL", DEFAULT_MDCR_API_URL).strip(),
         "mdcr_api_key": os.getenv("MDCR_API_KEY", DEFAULT_MDCR_API_KEY).strip(),
-        "mdcr_api_header": os.getenv("MDCR_API_HEADER", "X-API-Key").strip() or "X-API-Key",
+        "mdcr_api_header": os.getenv("MDCR_API_HEADER", "API_KEY").strip() or "API_KEY",
     }
 
     if (
@@ -131,7 +133,7 @@ def _load_mdcr_config(force_refresh: bool = False) -> dict:
                     "mdcr_api_header": str(
                         doc.get("mdcr_api_header") or fallback["mdcr_api_header"]
                     ).strip()
-                    or "X-API-Key",
+                    or "API_KEY",
                 }
                 _CONFIG_CACHE["data"] = cfg
                 _CONFIG_CACHE["expires_at"] = now + CONFIG_TTL_SECONDS
@@ -150,6 +152,82 @@ def _extract_first(data: dict, keys: list[str], default=None):
         if key in data and data[key] not in (None, ""):
             return data[key]
     return default
+
+
+def _parse_power_kw(power_raw) -> Optional[int]:
+    if power_raw is None:
+        return None
+    if isinstance(power_raw, (int, float)):
+        return int(power_raw)
+    match = re.search(r"(\d+(?:[.,]\d+)?)", str(power_raw))
+    if not match:
+        return None
+    try:
+        return int(float(match.group(1).replace(",", ".")))
+    except ValueError:
+        return None
+
+
+def _parse_year(year_raw) -> Optional[int]:
+    if year_raw is None:
+        return None
+    match = re.search(r"\b(19\d{2}|20\d{2})\b", str(year_raw))
+    if match:
+        return int(match.group(1))
+    digits = "".join(ch for ch in str(year_raw)[:4] if ch.isdigit())
+    return int(digits) if len(digits) == 4 else None
+
+
+def _format_date_only(date_raw) -> Optional[str]:
+    if not date_raw:
+        return None
+    text = str(date_raw).strip()
+    if len(text) >= 10 and text[4] == "-" and text[7] == "-":
+        return text[:10]
+    return text
+
+
+def _build_engine_label(item: dict) -> str:
+    motor_code = str(item.get("MotorTyp") or item.get("motorTyp") or "").strip()
+    fuel = str(item.get("Palivo") or item.get("palivo") or "").strip()
+    volume_raw = item.get("MotorZdvihObjem") or item.get("motorZdvihObjem")
+
+    volume_str = ""
+    if volume_raw not in (None, ""):
+        try:
+            ccm = float(str(volume_raw).replace(",", "."))
+            if ccm > 0:
+                liters = round(ccm / 1000.0, 1)
+                volume_str = f"{liters:g}L"
+        except ValueError:
+            pass
+
+    parts = [p for p in (volume_str, fuel, f"({motor_code})" if motor_code else "") if p]
+    if parts:
+        return " ".join(parts)
+
+    fallback = _extract_first(
+        item, ["engine", "motor", "palivo", "druhPaliva", "zdvihovyObjem"], ""
+    )
+    return str(fallback).strip()
+
+
+def _serialize_vehicle(v: models.Vehicle) -> dict:
+    return {
+        "id": v.id,
+        "name": v.name,
+        "brand": v.brand,
+        "model": v.model,
+        "vin": getattr(v, "vin", None),
+        "year": getattr(v, "year", None),
+        "engine": getattr(v, "engine", None),
+        "power_kw": getattr(v, "power_kw", None),
+        "license_plate": getattr(v, "license_plate", None),
+        "fuel_type": getattr(v, "fuel_type", None) or getattr(v, "fuel", None),
+        "color": getattr(v, "color", None),
+        "stk_valid_to": str(getattr(v, "stk_valid_to", "") or "") or None,
+        "emissions_valid_to": str(getattr(v, "emissions_valid_to", "") or "") or None,
+    }
 
 
 def _fetch_mdcr_vin(vin: str) -> Optional[dict]:
@@ -181,9 +259,13 @@ def _fetch_mdcr_vin(vin: str) -> Optional[dict]:
             return None
 
         payload = resp.json()
+        if isinstance(payload, dict) and payload.get("Status") not in (None, 1):
+            print(f"MDČR API vrátilo Status {payload.get('Status')}: {str(payload)[:200]}")
+            return None
+
         item = payload
         if isinstance(payload, dict):
-            for container_key in ("data", "result", "vehicle", "vozidlo"):
+            for container_key in ("Data", "data", "result", "vehicle", "vozidlo"):
                 if isinstance(payload.get(container_key), dict):
                     item = payload[container_key]
                     break
@@ -194,30 +276,41 @@ def _fetch_mdcr_vin(vin: str) -> Optional[dict]:
                     item = payload[container_key][0]
                     break
 
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or not item:
             return None
 
         brand = _extract_first(
-            item, ["brand", "make", "znacka", "tovarniZnacka", "vyrobce"], ""
+            item,
+            ["TovarniZnacka", "tovarniZnacka", "brand", "make", "znacka", "vyrobce"],
+            "",
         )
         model = _extract_first(
-            item, ["model", "obchodniOznaceni", "typ"], ""
+            item,
+            ["ObchodniOznaceni", "obchodniOznaceni", "model", "typ"],
+            "",
         )
-        engine = _extract_first(
-            item, ["engine", "motor", "palivo", "druhPaliva", "zdvihovyObjem"], ""
-        )
+        engine = _build_engine_label(item)
         power_raw = _extract_first(
-            item, ["power_kw", "vykonKw", "maxVykonKw", "kw"], None
+            item,
+            ["MotorMaxVykon", "motorMaxVykon", "power_kw", "vykonKw", "maxVykonKw", "kw"],
+            None,
         )
         year_raw = _extract_first(
-            item, ["year", "rokVyroby", "datumPrvniRegistrace"], None
-        )
-        plate = _extract_first(
-            item, ["license_plate", "spz", "rz", "registracniZnacka"], ""
+            item,
+            [
+                "DatumPrvniRegistrace",
+                "datumPrvniRegistrace",
+                "DatumPrvniRegistraceVCr",
+                "year",
+                "rokVyroby",
+            ],
+            None,
         )
         stk_valid_to = _extract_first(
             item,
             [
+                "PravidelnaTechnickaProhlidkaDo",
+                "pravidelnaTechnickaProhlidkaDo",
                 "stk_valid_to",
                 "stkDo",
                 "platnostStk",
@@ -232,21 +325,13 @@ def _fetch_mdcr_vin(vin: str) -> Optional[dict]:
             None,
         )
 
-        power_kw = None
-        if power_raw is not None:
-            try:
-                power_kw = int(float(str(power_raw).replace(",", ".").split()[0]))
-            except (ValueError, TypeError):
-                power_kw = None
-
-        year = None
-        if year_raw is not None:
-            digits = "".join(ch for ch in str(year_raw)[:4] if ch.isdigit())
-            if len(digits) == 4:
-                year = int(digits)
+        power_kw = _parse_power_kw(power_raw)
+        year = _parse_year(year_raw)
+        formatted_stk = _format_date_only(stk_valid_to)
+        formatted_emissions = _format_date_only(emissions_valid_to)
 
         has_any = any(
-            [brand, model, engine, power_kw, year, plate, stk_valid_to, emissions_valid_to]
+            [brand, model, engine, power_kw, year, formatted_stk, formatted_emissions]
         )
         if not has_any:
             return None
@@ -254,14 +339,14 @@ def _fetch_mdcr_vin(vin: str) -> Optional[dict]:
         return {
             "success": True,
             "source": "mdcr",
-            "brand": str(brand).title() if brand else "",
-            "model": str(model),
-            "engine": str(engine),
+            "brand": str(brand).strip().title() if brand else "",
+            "model": str(model).strip().title() if model else "",
+            "engine": engine,
             "power_kw": power_kw,
             "year": year,
-            "license_plate": str(plate).upper(),
-            "stk_valid_to": str(stk_valid_to) if stk_valid_to else None,
-            "emissions_valid_to": str(emissions_valid_to) if emissions_valid_to else None,
+            "license_plate": "",
+            "stk_valid_to": formatted_stk,
+            "emissions_valid_to": formatted_emissions,
         }
     except Exception as e:
         print(f"Chyba při volání MDČR API: {e}")
@@ -525,10 +610,7 @@ def dashboard_data(
 
     return {
         "success": True,
-        "vehicles": [
-            {"id": v.id, "name": v.name, "brand": v.brand, "model": v.model}
-            for v in vehicles
-        ],
+        "vehicles": [_serialize_vehicle(v) for v in vehicles],
         "selected_vehicle": (
             {"id": selected_vehicle.id, "name": selected_vehicle.name}
             if selected_vehicle
@@ -550,20 +632,7 @@ def get_vehicles(request: Request, db: Session = Depends(get_db)):
     vehicles = crud.get_user_vehicles(db, user_id=user_session["id"])
     return {
         "success": True,
-        "vehicles": [
-            {
-                "id": v.id,
-                "name": v.name,
-                "brand": v.brand,
-                "model": v.model,
-                "vin": getattr(v, "vin", None),
-                "year": getattr(v, "year", None),
-                "engine": getattr(v, "engine", None),
-                "power_kw": getattr(v, "power_kw", None),
-                "license_plate": getattr(v, "license_plate", None),
-            }
-            for v in vehicles
-        ],
+        "vehicles": [_serialize_vehicle(v) for v in vehicles],
     }
 
 
@@ -583,6 +652,34 @@ def add_vehicle(
 
     new_vehicle = crud.create_vehicle(db, vehicle_in, user_id=user_session["id"])
     return {"success": True, "vehicle_id": new_vehicle.id}
+
+
+@app.delete("/api/vehicles/{vehicle_id}")
+def delete_vehicle(
+    vehicle_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    user_session = get_session_user(request)
+    vehicle = (
+        db.query(models.Vehicle)
+        .filter(
+            models.Vehicle.id == vehicle_id,
+            models.Vehicle.owner_id == user_session["id"],
+        )
+        .first()
+    )
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Vozidlo nenalezeno.")
+
+    db.query(models.Trip).filter(models.Trip.vehicle_id == vehicle.id).delete()
+    db.query(models.Refueling).filter(models.Refueling.vehicle_id == vehicle.id).delete()
+    db.query(models.ServiceRecord).filter(models.ServiceRecord.vehicle_id == vehicle.id).delete()
+    db.query(models.Document).filter(models.Document.vehicle_id == vehicle.id).delete()
+
+    db.delete(vehicle)
+    db.commit()
+    return {"success": True}
 
 
 # ==========================================================================
@@ -606,6 +703,8 @@ def get_trips(request: Request, db: Session = Depends(get_db)):
                 "id": t.id,
                 "title": t.title,
                 "date": str(t.date),
+                "start_location": t.start_location,
+                "destination": t.destination,
                 "distance_km": float(t.distance_km),
             }
             for t in trips
