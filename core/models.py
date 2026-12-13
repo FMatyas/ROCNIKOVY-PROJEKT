@@ -41,6 +41,9 @@ class Vehicle(Base):
     year = Column(Integer, nullable=True)
     vin = Column(String(17), unique=True, nullable=True)
     license_plate = Column(String(20), nullable=True)
+    stk_valid_to = Column(String(30), nullable=True)
+    emissions_valid_to = Column(String(30), nullable=True)
+    mdcr_raw_json = Column(Text, nullable=True)
 
     owner = relationship("User", back_populates="vehicles")
     refuelings = relationship(

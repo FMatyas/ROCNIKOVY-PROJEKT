@@ -1,6 +1,7 @@
 from decimal import Decimal
 from sqlalchemy.orm import Session
 from . import models, schemas
+import json
 
 
 def get_user_vehicles(db: Session, user_id: int):
@@ -12,8 +13,44 @@ def get_user_vehicles(db: Session, user_id: int):
 
 
 def create_vehicle(db: Session, vehicle: schemas.VehicleCreate, user_id: int):
-    db_vehicle = models.Vehicle(**vehicle.dict(), owner_id=user_id)
+    raw_json = vehicle.mdcr_raw_json
+    if not raw_json:
+        if vehicle.raw_mdcr is not None:
+            raw_json = json.dumps(vehicle.raw_mdcr, ensure_ascii=False)
+        elif vehicle.technical_items is not None:
+            raw_json = json.dumps(vehicle.technical_items, ensure_ascii=False)
+
+    db_vehicle = models.Vehicle(
+        owner_id=user_id,
+        name=vehicle.name,
+        brand=vehicle.brand,
+        model=vehicle.model,
+        generation=vehicle.generation,
+        engine=vehicle.engine,
+        power_kw=vehicle.power_kw,
+        year=vehicle.year,
+        vin=vehicle.vin,
+        license_plate=vehicle.license_plate,
+        stk_valid_to=vehicle.stk_valid_to,
+        emissions_valid_to=vehicle.emissions_valid_to,
+        mdcr_raw_json=raw_json,
+    )
     db.add(db_vehicle)
+    db.commit()
+    db.refresh(db_vehicle)
+    return db_vehicle
+
+
+def update_vehicle(db: Session, db_vehicle: models.Vehicle, vehicle_in: schemas.VehicleUpdate):
+    updates = vehicle_in.model_dump(exclude_unset=True)
+    if "license_plate" in updates and updates["license_plate"] is not None:
+        updates["license_plate"] = updates["license_plate"].strip().upper() or None
+    if "vin" in updates and updates["vin"] is not None:
+        updates["vin"] = updates["vin"].strip().upper() or None
+
+    for field, value in updates.items():
+        setattr(db_vehicle, field, value)
+
     db.commit()
     db.refresh(db_vehicle)
     return db_vehicle

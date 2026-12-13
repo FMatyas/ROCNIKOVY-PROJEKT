@@ -48,15 +48,34 @@ class VehicleBase(BaseModel):
     year: int | None = None
     vin: str | None = None
     license_plate: str | None = None
+    stk_valid_to: str | None = None
+    emissions_valid_to: str | None = None
 
 
 class VehicleCreate(VehicleBase):
-    pass
+    raw_mdcr: dict | None = None
+    technical_items: list[dict] | None = None
+    mdcr_raw_json: str | None = None
+
+
+class VehicleUpdate(BaseModel):
+    name: str | None = None
+    brand: str | None = None
+    model: str | None = None
+    generation: str | None = None
+    engine: str | None = None
+    power_kw: int | None = None
+    year: int | None = None
+    vin: str | None = None
+    license_plate: str | None = None
+    stk_valid_to: str | None = None
+    emissions_valid_to: str | None = None
 
 
 class VehicleOut(VehicleBase):
     id: int
     owner_id: int
+    mdcr_raw_json: str | None = None
 
     class Config:
         from_attributes = True

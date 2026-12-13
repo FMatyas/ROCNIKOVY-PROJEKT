@@ -10,6 +10,76 @@ DEFAULT_MDCR_API_KEY = "UL48f06jWdtL6rlTEcVx9Mgehx8DoGY5"
 _CONFIG_CACHE: dict = {"expires_at": 0.0, "data": None}
 CONFIG_TTL_SECONDS = 30.0
 
+FIELD_LABELS: dict[str, str] = {
+    "Vin": "VIN",
+    "TovarniZnacka": "Tovární značka",
+    "ObchodniOznaceni": "Obchodní označení",
+    "Typ": "Typ vozidla",
+    "Varianta": "Varianta",
+    "Verze": "Verze",
+    "Kategorie": "Kategorie vozidla",
+    "DruhVozidla": "Druh vozidla",
+    "Karoserie": "Karoserie",
+    "Barva": "Barva",
+    "PocetMist": "Počet míst",
+    "DatumPrvniRegistrace": "Datum první registrace",
+    "DatumPrvniRegistraceVCr": "Datum první registrace v ČR",
+    "CisloTp": "Číslo TP",
+    "CisloOrv": "Číslo ORV",
+    "PravidelnaTechnickaProhlidkaDo": "STK platná do",
+    "MotorTyp": "Typ motoru",
+    "MotorZdvihObjem": "Zdvihový objem (cm³)",
+    "MotorMaxVykon": "Max. výkon (kW)",
+    "Palivo": "Palivo",
+    "Prevodovka": "Převodovka",
+    "EmisniNorma": "Emisní norma",
+    "Delka": "Délka (mm)",
+    "Sirka": "Šířka (mm)",
+    "Vyska": "Výška (mm)",
+    "Rozvor": "Rozvor (mm)",
+    "ProvozniHmotnost": "Provozní hmotnost (kg)",
+    "NejvetsiPovolenaHmotnost": "Největší povolená hmotnost (kg)",
+    "HmotnostBrzdenehoPripojnehoVozidla": "Brzděný přívěs (kg)",
+    "HmotnostNebrzdenehoPripojnehoVozidla": "Nebrzděný přívěs (kg)",
+    "KolaAPneumatiky": "Kola a pneumatiky",
+    "BrzdovaSoustava": "Brzdová soustava",
+}
+
+SECTION_MAP: dict[str, str] = {
+    "Vin": "Identifikace a registrace",
+    "TovarniZnacka": "Identifikace a registrace",
+    "ObchodniOznaceni": "Identifikace a registrace",
+    "Typ": "Identifikace a registrace",
+    "Varianta": "Identifikace a registrace",
+    "Verze": "Identifikace a registrace",
+    "Kategorie": "Identifikace a registrace",
+    "DruhVozidla": "Identifikace a registrace",
+    "Karoserie": "Identifikace a registrace",
+    "Barva": "Identifikace a registrace",
+    "PocetMist": "Identifikace a registrace",
+    "DatumPrvniRegistrace": "Doklady a STK",
+    "DatumPrvniRegistraceVCr": "Doklady a STK",
+    "CisloTp": "Doklady a STK",
+    "CisloOrv": "Doklady a STK",
+    "PravidelnaTechnickaProhlidkaDo": "Doklady a STK",
+    "MotorTyp": "Motor a pohon",
+    "MotorZdvihObjem": "Motor a pohon",
+    "MotorMaxVykon": "Motor a pohon",
+    "Palivo": "Motor a pohon",
+    "Prevodovka": "Motor a pohon",
+    "EmisniNorma": "Motor a pohon",
+    "Delka": "Rozměry a hmotnosti",
+    "Sirka": "Rozměry a hmotnosti",
+    "Vyska": "Rozměry a hmotnosti",
+    "Rozvor": "Rozměry a hmotnosti",
+    "ProvozniHmotnost": "Rozměry a hmotnosti",
+    "NejvetsiPovolenaHmotnost": "Rozměry a hmotnosti",
+    "HmotnostBrzdenehoPripojnehoVozidla": "Rozměry a hmotnosti",
+    "HmotnostNebrzdenehoPripojnehoVozidla": "Rozměry a hmotnosti",
+    "KolaAPneumatiky": "Kola a brzdy",
+    "BrzdovaSoustava": "Kola a brzdy",
+}
+
 
 def _get_appwrite_settings() -> dict:
     return {
@@ -118,6 +188,58 @@ def _build_engine_label(item: dict) -> str:
     return str(_extract_first(item, ["engine", "motor", "palivo", "druhPaliva", "zdvihovyObjem"], "")).strip()
 
 
+def _humanize_key(key: str) -> str:
+    if key in FIELD_LABELS:
+        return FIELD_LABELS[key]
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", key).replace("_", " ").strip()
+    return spaced[:1].upper() + spaced[1:] if spaced else key
+
+
+def _format_item_value(val) -> Optional[str]:
+    if val is None:
+        return None
+    if isinstance(val, bool):
+        return "Ano" if val else "Ne"
+    if isinstance(val, (list, dict)):
+        if not val:
+            return None
+        if isinstance(val, list):
+            parts = [_format_item_value(x) for x in val]
+            cleaned = [p for p in parts if p]
+            return ", ".join(cleaned) if cleaned else None
+        pairs = []
+        for k, v in val.items():
+            fv = _format_item_value(v)
+            if fv:
+                pairs.append(f"{_humanize_key(str(k))}: {fv}")
+        return "; ".join(pairs) if pairs else None
+
+    text = str(val).strip()
+    if not text or text in ("-", "—", "N/A", "null", "None"):
+        return None
+    return text
+
+
+def build_technical_items(raw_data: Optional[dict]) -> list[dict]:
+    """Vytvoří přehledný seznam neprázdných položek pro rozbalovací eTechničák."""
+    if not isinstance(raw_data, dict) or not raw_data:
+        return []
+
+    items: list[dict] = []
+    for key, raw_val in raw_data.items():
+        formatted = _format_item_value(raw_val)
+        if formatted is None:
+            continue
+        key_str = str(key)
+        items.append({
+            "key": key_str,
+            "label": _humanize_key(key_str),
+            "value": formatted,
+            "section": SECTION_MAP.get(key_str, "Ostatní údaje"),
+        })
+    return items
+
+
 def fetch_mdcr_vin(vin: str) -> Optional[dict]:
     cfg = load_mdcr_config()
     if not cfg["mdcr_api_url"] or not cfg["mdcr_api_key"]:
@@ -174,6 +296,8 @@ def fetch_mdcr_vin(vin: str) -> Optional[dict]:
             "license_plate": "",
             "stk_valid_to": stk,
             "emissions_valid_to": emissions,
+            "raw_mdcr": item,
+            "technical_items": build_technical_items(item),
         }
     except Exception as e:
         print(f"Chyba při volání MDČR API: {e}")
@@ -201,11 +325,26 @@ def fetch_nhtsa_vin(vin: str) -> dict:
                         "license_plate": "",
                         "stk_valid_to": None,
                         "emissions_valid_to": None,
+                        "raw_mdcr": None,
+                        "technical_items": build_technical_items(car),
                     }
     except Exception as e:
         print(f"Chyba při dekódování VIN přes NHTSA: {e}")
 
-    return {"success": True, "source": "none", "brand": "", "model": "", "engine": "", "power_kw": None, "year": None, "license_plate": "", "stk_valid_to": None, "emissions_valid_to": None}
+    return {
+        "success": True,
+        "source": "none",
+        "brand": "",
+        "model": "",
+        "engine": "",
+        "power_kw": None,
+        "year": None,
+        "license_plate": "",
+        "stk_valid_to": None,
+        "emissions_valid_to": None,
+        "raw_mdcr": None,
+        "technical_items": [],
+    }
 
 
 def decode_vin(vin: str) -> dict:

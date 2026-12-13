@@ -1,6 +1,7 @@
 import csv
 from decimal import Decimal
 import io
+import json
 import os
 from typing import Optional
 
@@ -16,7 +17,7 @@ from auth_utils import get_password_hash, get_session_user, set_user_session, ve
 import core.models as models
 from core import crud, schemas
 from database import Base, engine, get_db
-from vin_service import decode_vin, load_mdcr_config
+from vin_service import build_technical_items, decode_vin, load_mdcr_config
 
 load_dotenv()
 Base.metadata.create_all(bind=engine)
@@ -25,20 +26,44 @@ app = FastAPI(title="TrackMyRide API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8000", "http://127.0.0.1:8000"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY", "trackmyride-super-secret-key-2026"), max_age=30 * 24 * 60 * 60)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.getenv("SECRET_KEY", "trackmyride-super-secret-key-2026"),
+    max_age=30 * 24 * 60 * 60,
+)
+
+
+def _parse_raw_mdcr(raw_json: Optional[str]) -> Optional[dict]:
+    if not raw_json:
+        return None
+    try:
+        parsed = json.loads(raw_json)
+        return parsed if isinstance(parsed, dict) else None
+    except Exception:
+        return None
 
 
 def _serialize_vehicle(v: models.Vehicle) -> dict:
+    raw_json = getattr(v, "mdcr_raw_json", None)
+    parsed_raw = _parse_raw_mdcr(raw_json)
+    technical_items = build_technical_items(parsed_raw) if parsed_raw else []
+
     return {
         "id": v.id,
         "name": v.name,
         "brand": v.brand,
         "model": v.model,
+        "generation": getattr(v, "generation", None),
         "vin": getattr(v, "vin", None),
         "year": getattr(v, "year", None),
         "engine": getattr(v, "engine", None),
@@ -48,11 +73,18 @@ def _serialize_vehicle(v: models.Vehicle) -> dict:
         "color": getattr(v, "color", None),
         "stk_valid_to": str(getattr(v, "stk_valid_to", "") or "") or None,
         "emissions_valid_to": str(getattr(v, "emissions_valid_to", "") or "") or None,
+        "mdcr_raw_json": raw_json,
+        "raw_mdcr": parsed_raw,
+        "technical_items": technical_items,
     }
 
 
 def _verify_vehicle_owner(db: Session, vehicle_id: int, user_id: int) -> models.Vehicle:
-    vehicle = db.query(models.Vehicle).filter(models.Vehicle.id == vehicle_id, models.Vehicle.owner_id == user_id).first()
+    vehicle = (
+        db.query(models.Vehicle)
+        .filter(models.Vehicle.id == vehicle_id, models.Vehicle.owner_id == user_id)
+        .first()
+    )
     if not vehicle:
         raise HTTPException(status_code=404, detail="Vozidlo nenalezeno.")
     return vehicle
@@ -64,7 +96,14 @@ def create_admin_user():
     db = next(get_db())
     try:
         if not db.query(models.User).filter(models.User.email == "admin@trackmyride.cz").first():
-            db.add(models.User(email="admin@trackmyride.cz", full_name="Super Admin", hashed_password=get_password_hash("admin123"), is_admin=True))
+            db.add(
+                models.User(
+                    email="admin@trackmyride.cz",
+                    full_name="Super Admin",
+                    hashed_password=get_password_hash("admin123"),
+                    is_admin=True,
+                )
+            )
             db.commit()
     finally:
         db.close()
@@ -91,7 +130,12 @@ def register_user(user_in: schemas.UserRegister, request: Request, db: Session =
         raise HTTPException(status_code=400, detail="Zadaná hesla se neshodují.")
     if db.query(models.User).filter(models.User.email == user_in.email).first():
         raise HTTPException(status_code=400, detail="Tento e-mail je již zaregistrován.")
-    new_user = models.User(email=user_in.email, full_name=user_in.full_name, hashed_password=get_password_hash(user_in.password), is_admin=False)
+    new_user = models.User(
+        email=user_in.email,
+        full_name=user_in.full_name,
+        hashed_password=get_password_hash(user_in.password),
+        is_admin=False,
+    )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
@@ -115,7 +159,12 @@ async def auth_appwrite_google(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Chybí e-mailová adresa z Appwrite účtu.")
     db_user = db.query(models.User).filter(models.User.email == email).first()
     if not db_user:
-        db_user = models.User(email=email, full_name=full_name, hashed_password=get_password_hash(os.urandom(16).hex()), is_admin=False)
+        db_user = models.User(
+            email=email,
+            full_name=full_name,
+            hashed_password=get_password_hash(os.urandom(16).hex()),
+            is_admin=False,
+        )
         db.add(db_user)
         db.commit()
         db.refresh(db_user)
@@ -140,7 +189,12 @@ def dashboard_data(request: Request, vehicle_id: Optional[int] = None, db: Sessi
         stats = crud.calculate_vehicle_statistics(db, selected.id)
         avg_consumption = stats["avg_consumption"]
         total_cost = stats["total_costs"]
-        refuelings = db.query(models.Refueling).filter(models.Refueling.vehicle_id == selected.id).order_by(models.Refueling.date.asc()).all()
+        refuelings = (
+            db.query(models.Refueling)
+            .filter(models.Refueling.vehicle_id == selected.id)
+            .order_by(models.Refueling.date.asc())
+            .all()
+        )
         chart_dates = [r.date.strftime("%d.%m.%Y") for r in refuelings]
         chart_consumptions = [getattr(r, "calculated_consumption", 0.0) or 0.0 for r in refuelings]
 
@@ -159,18 +213,41 @@ def dashboard_data(request: Request, vehicle_id: Optional[int] = None, db: Sessi
 @app.get("/api/vehicles")
 def get_vehicles(request: Request, db: Session = Depends(get_db)):
     user = get_session_user(request)
-    return {"success": True, "vehicles": [_serialize_vehicle(v) for v in crud.get_user_vehicles(db, user_id=user["id"])]}
+    return {
+        "success": True,
+        "vehicles": [_serialize_vehicle(v) for v in crud.get_user_vehicles(db, user_id=user["id"])],
+    }
 
 
 @app.post("/api/vehicles/add")
 def add_vehicle(vehicle_in: schemas.VehicleCreate, request: Request, db: Session = Depends(get_db)):
     user = get_session_user(request)
     if not vehicle_in.name:
-        vehicle_in.name = f"{vehicle_in.brand} {vehicle_in.model}"
+        vehicle_in.name = f"{vehicle_in.brand} {vehicle_in.model}".strip()
     if vehicle_in.vin:
-        vehicle_in.vin = vehicle_in.vin.upper()
+        vehicle_in.vin = vehicle_in.vin.strip().upper() or None
+    if vehicle_in.license_plate:
+        vehicle_in.license_plate = vehicle_in.license_plate.strip().upper() or None
     new_vehicle = crud.create_vehicle(db, vehicle_in, user_id=user["id"])
-    return {"success": True, "vehicle_id": new_vehicle.id}
+    return {
+        "success": True,
+        "vehicle_id": new_vehicle.id,
+        "vehicle": _serialize_vehicle(new_vehicle),
+    }
+
+
+@app.patch("/api/vehicles/{vehicle_id}")
+@app.put("/api/vehicles/{vehicle_id}")
+def update_vehicle(
+    vehicle_id: int,
+    vehicle_in: schemas.VehicleUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    user = get_session_user(request)
+    vehicle = _verify_vehicle_owner(db, vehicle_id, user["id"])
+    updated = crud.update_vehicle(db, vehicle, vehicle_in)
+    return {"success": True, "vehicle": _serialize_vehicle(updated)}
 
 
 @app.delete("/api/vehicles/{vehicle_id}")
@@ -192,14 +269,39 @@ def get_trips(request: Request, vehicle_id: Optional[int] = None, db: Session = 
     if vehicle_id:
         q = q.filter(models.Trip.vehicle_id == vehicle_id)
     trips = q.order_by(models.Trip.date.desc()).all()
-    return {"success": True, "trips": [{"id": t.id, "vehicle_id": t.vehicle_id, "title": t.title, "date": str(t.date), "start_location": t.start_location, "destination": t.destination, "distance_km": float(t.distance_km)} for t in trips]}
+    return {
+        "success": True,
+        "trips": [
+            {
+                "id": t.id,
+                "vehicle_id": t.vehicle_id,
+                "title": t.title,
+                "date": str(t.date),
+                "start_location": t.start_location,
+                "destination": t.destination,
+                "distance_km": float(t.distance_km),
+            }
+            for t in trips
+        ],
+    }
 
 
 @app.post("/api/trips/add")
 def add_trip(trip_in: schemas.TripCreate, request: Request, db: Session = Depends(get_db)):
     user = get_session_user(request)
     _verify_vehicle_owner(db, trip_in.vehicle_id, user["id"])
-    db.add(models.Trip(vehicle_id=trip_in.vehicle_id, title=trip_in.title, date=trip_in.date, start_location=trip_in.start_location, destination=trip_in.destination, distance_km=Decimal(str(trip_in.distance_km)), avg_consumption=Decimal(str(trip_in.avg_consumption)) if trip_in.avg_consumption else None, note=trip_in.note))
+    db.add(
+        models.Trip(
+            vehicle_id=trip_in.vehicle_id,
+            title=trip_in.title,
+            date=trip_in.date,
+            start_location=trip_in.start_location,
+            destination=trip_in.destination,
+            distance_km=Decimal(str(trip_in.distance_km)),
+            avg_consumption=Decimal(str(trip_in.avg_consumption)) if trip_in.avg_consumption else None,
+            note=trip_in.note,
+        )
+    )
     db.commit()
     return {"success": True}
 
@@ -207,7 +309,12 @@ def add_trip(trip_in: schemas.TripCreate, request: Request, db: Session = Depend
 @app.delete("/api/trips/{trip_id}")
 def delete_trip(trip_id: int, request: Request, db: Session = Depends(get_db)):
     user = get_session_user(request)
-    trip = db.query(models.Trip).join(models.Vehicle).filter(models.Trip.id == trip_id, models.Vehicle.owner_id == user["id"]).first()
+    trip = (
+        db.query(models.Trip)
+        .join(models.Vehicle)
+        .filter(models.Trip.id == trip_id, models.Vehicle.owner_id == user["id"])
+        .first()
+    )
     if not trip:
         raise HTTPException(status_code=404, detail="Výlet nenalezen.")
     db.delete(trip)
@@ -223,7 +330,21 @@ def get_refuelings(request: Request, vehicle_id: Optional[int] = None, db: Sessi
     if vehicle_id:
         q = q.filter(models.Refueling.vehicle_id == vehicle_id)
     refuelings = q.order_by(models.Refueling.date.desc()).all()
-    return {"success": True, "refuelings": [{"id": r.id, "vehicle_id": r.vehicle_id, "date": str(r.date), "liters": float(r.liters), "price_total": float(r.price_total), "odometer": r.odometer, "is_full_tank": getattr(r, "is_full_tank", True)} for r in refuelings]}
+    return {
+        "success": True,
+        "refuelings": [
+            {
+                "id": r.id,
+                "vehicle_id": r.vehicle_id,
+                "date": str(r.date),
+                "liters": float(r.liters),
+                "price_total": float(r.price_total),
+                "odometer": r.odometer,
+                "is_full_tank": getattr(r, "is_full_tank", True),
+            }
+            for r in refuelings
+        ],
+    }
 
 
 @app.post("/api/refuelings/add")
@@ -237,7 +358,12 @@ def add_refueling(refueling_in: schemas.RefuelingCreate, request: Request, db: S
 @app.delete("/api/refuelings/{refueling_id}")
 def delete_refueling(refueling_id: int, request: Request, db: Session = Depends(get_db)):
     user = get_session_user(request)
-    ref = db.query(models.Refueling).join(models.Vehicle).filter(models.Refueling.id == refueling_id, models.Vehicle.owner_id == user["id"]).first()
+    ref = (
+        db.query(models.Refueling)
+        .join(models.Vehicle)
+        .filter(models.Refueling.id == refueling_id, models.Vehicle.owner_id == user["id"])
+        .first()
+    )
     if not ref:
         raise HTTPException(status_code=404, detail="Záznam tankování nenalezen.")
     db.delete(ref)
@@ -253,14 +379,36 @@ def get_services(request: Request, vehicle_id: Optional[int] = None, db: Session
     if vehicle_id:
         q = q.filter(models.ServiceRecord.vehicle_id == vehicle_id)
     services = q.order_by(models.ServiceRecord.date.desc()).all()
-    return {"success": True, "services": [{"id": s.id, "vehicle_id": s.vehicle_id, "title": s.title, "date": str(s.date), "cost": float(s.cost), "mileage": s.mileage} for s in services]}
+    return {
+        "success": True,
+        "services": [
+            {
+                "id": s.id,
+                "vehicle_id": s.vehicle_id,
+                "title": s.title,
+                "date": str(s.date),
+                "cost": float(s.cost),
+                "mileage": s.mileage,
+            }
+            for s in services
+        ],
+    }
 
 
 @app.post("/api/services/add")
 def add_service(service_in: schemas.ServiceCreate, request: Request, db: Session = Depends(get_db)):
     user = get_session_user(request)
     _verify_vehicle_owner(db, service_in.vehicle_id, user["id"])
-    db.add(models.ServiceRecord(vehicle_id=service_in.vehicle_id, title=service_in.title, date=service_in.date, cost=Decimal(str(service_in.cost)), mileage=service_in.mileage, note=service_in.note))
+    db.add(
+        models.ServiceRecord(
+            vehicle_id=service_in.vehicle_id,
+            title=service_in.title,
+            date=service_in.date,
+            cost=Decimal(str(service_in.cost)),
+            mileage=service_in.mileage,
+            note=service_in.note,
+        )
+    )
     db.commit()
     return {"success": True}
 
@@ -268,7 +416,12 @@ def add_service(service_in: schemas.ServiceCreate, request: Request, db: Session
 @app.delete("/api/services/{service_id}")
 def delete_service(service_id: int, request: Request, db: Session = Depends(get_db)):
     user = get_session_user(request)
-    srv = db.query(models.ServiceRecord).join(models.Vehicle).filter(models.ServiceRecord.id == service_id, models.Vehicle.owner_id == user["id"]).first()
+    srv = (
+        db.query(models.ServiceRecord)
+        .join(models.Vehicle)
+        .filter(models.ServiceRecord.id == service_id, models.Vehicle.owner_id == user["id"])
+        .first()
+    )
     if not srv:
         raise HTTPException(status_code=404, detail="Servisní záznam nenalezen.")
     db.delete(srv)
@@ -284,14 +437,33 @@ def get_documents(request: Request, vehicle_id: Optional[int] = None, db: Sessio
     if vehicle_id:
         q = q.filter(models.Document.vehicle_id == vehicle_id)
     documents = q.order_by(models.Document.expiry_date.asc()).all()
-    return {"success": True, "documents": [{"id": d.id, "vehicle_id": d.vehicle_id, "doc_type": d.doc_type, "expiry_date": str(d.expiry_date), "note": d.note} for d in documents]}
+    return {
+        "success": True,
+        "documents": [
+            {
+                "id": d.id,
+                "vehicle_id": d.vehicle_id,
+                "doc_type": d.doc_type,
+                "expiry_date": str(d.expiry_date),
+                "note": d.note,
+            }
+            for d in documents
+        ],
+    }
 
 
 @app.post("/api/documents/add")
 def add_document(doc_in: schemas.DocumentCreate, request: Request, db: Session = Depends(get_db)):
     user = get_session_user(request)
     _verify_vehicle_owner(db, doc_in.vehicle_id, user["id"])
-    db.add(models.Document(vehicle_id=doc_in.vehicle_id, doc_type=doc_in.doc_type, expiry_date=doc_in.expiry_date, note=doc_in.note))
+    db.add(
+        models.Document(
+            vehicle_id=doc_in.vehicle_id,
+            doc_type=doc_in.doc_type,
+            expiry_date=doc_in.expiry_date,
+            note=doc_in.note,
+        )
+    )
     db.commit()
     return {"success": True}
 
@@ -299,7 +471,12 @@ def add_document(doc_in: schemas.DocumentCreate, request: Request, db: Session =
 @app.delete("/api/documents/{doc_id}")
 def delete_document(doc_id: int, request: Request, db: Session = Depends(get_db)):
     user = get_session_user(request)
-    doc = db.query(models.Document).join(models.Vehicle).filter(models.Document.id == doc_id, models.Vehicle.owner_id == user["id"]).first()
+    doc = (
+        db.query(models.Document)
+        .join(models.Vehicle)
+        .filter(models.Document.id == doc_id, models.Vehicle.owner_id == user["id"])
+        .first()
+    )
     if not doc:
         raise HTTPException(status_code=404, detail="Doklad nenalezen.")
     db.delete(doc)
@@ -322,7 +499,11 @@ def export_trips_csv(request: Request, vehicle_id: Optional[int] = None, db: Ses
     for t in trips:
         writer.writerow([t.date, t.title, t.start_location or "", t.destination or "", float(t.distance_km), t.note or ""])
     buf.seek(0)
-    return StreamingResponse(iter([buf.getvalue().encode("utf-8-sig")]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=kniha_jizd.csv"})
+    return StreamingResponse(
+        iter([buf.getvalue().encode("utf-8-sig")]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=kniha_jizd.csv"},
+    )
 
 
 @app.get("/api/export/costs.csv")
@@ -342,7 +523,11 @@ def export_costs_csv(request: Request, vehicle_id: Optional[int] = None, db: Ses
     for s in q_srv.order_by(models.ServiceRecord.date.desc()).all():
         writer.writerow(["Servis", s.date, s.title, float(s.cost), s.mileage or ""])
     buf.seek(0)
-    return StreamingResponse(iter([buf.getvalue().encode("utf-8-sig")]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=naklady_vozidla.csv"})
+    return StreamingResponse(
+        iter([buf.getvalue().encode("utf-8-sig")]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=naklady_vozidla.csv"},
+    )
 
 
 # 🌐 SERVÍROVÁNÍ REACT FRONTENDU
