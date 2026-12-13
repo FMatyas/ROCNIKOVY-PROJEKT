@@ -1,26 +1,26 @@
 import React from 'react';
-import { styles } from '../styles';
+import { getStyles, getThemePalette } from '../styles';
 
 const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '14px' };
 const stackStyle = { display: 'flex', flexDirection: 'column', gap: '16px' };
 
 export function getExpiryBadgeInfo(expiryDateStr) {
-  if (!expiryDateStr) return { text: 'Nezadáno', bg: 'rgba(148,163,184,0.15)', color: '#94a3b8' };
+  if (!expiryDateStr) return { text: 'Nezadáno', bg: 'rgba(148,163,184,0.16)', color: '#94a3b8' };
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const exp = new Date(expiryDateStr + 'T00:00:00');
   const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) {
-    return { text: `Prošlé (${Math.abs(diffDays)} dní)`, bg: 'rgba(239,68,68,0.2)', color: '#f87171', days: diffDays };
+    return { text: `Prošlé (${Math.abs(diffDays)} dní)`, bg: 'rgba(220,38,38,0.18)', color: '#dc2626', days: diffDays };
   }
   if (diffDays <= 30) {
-    return { text: `Zbývá ${diffDays} dní`, bg: 'rgba(245,158,11,0.2)', color: '#fbbf24', days: diffDays };
+    return { text: `Zbývá ${diffDays} dní`, bg: 'rgba(217,119,6,0.2)', color: '#d97706', days: diffDays };
   }
   if (diffDays <= 60) {
-    return { text: `Zbývá ${diffDays} dní`, bg: 'rgba(59,130,246,0.2)', color: '#60a5fa', days: diffDays };
+    return { text: `Zbývá ${diffDays} dní`, bg: 'rgba(2,132,199,0.2)', color: '#0284c7', days: diffDays };
   }
-  return { text: `Platné (${diffDays} dní)`, bg: 'rgba(16,185,129,0.2)', color: '#34d399', days: diffDays };
+  return { text: `Platné (${diffDays} dní)`, bg: 'rgba(13,148,136,0.2)', color: '#0d9488', days: diffDays };
 }
 
 export function computeServiceIntervals(refuelings, services) {
@@ -61,31 +61,6 @@ export function computeServiceIntervals(refuelings, services) {
   });
 }
 
-const deleteBtnStyle = {
-  background: 'rgba(239, 68, 68, 0.15)',
-  color: '#f87171',
-  border: '1px solid rgba(239, 68, 68, 0.35)',
-  borderRadius: '8px',
-  padding: '5px 10px',
-  cursor: 'pointer',
-  fontSize: '0.8rem',
-  fontWeight: '600',
-};
-
-const exportBtnStyle = {
-  background: 'rgba(59, 130, 246, 0.16)',
-  color: '#60a5fa',
-  border: '1px solid rgba(59, 130, 246, 0.35)',
-  borderRadius: '10px',
-  padding: '8px 14px',
-  textDecoration: 'none',
-  fontSize: '0.85rem',
-  fontWeight: '600',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-};
-
 export default function VehicleLogsTabs({
   activeTab,
   activeVehicleId,
@@ -104,15 +79,74 @@ export default function VehicleLogsTabs({
   setNewDocument,
   onAddDocument,
   onDeleteDocument,
+  theme = 'dark',
+  onToggleTheme,
+  styles: externalStyles,
 }) {
+  const styles = externalStyles || getStyles(theme);
+  const p = getThemePalette(theme);
   const exportQuery = activeVehicleId ? `?vehicle_id=${encodeURIComponent(activeVehicleId)}` : '';
+
+  const deleteBtnStyle = {
+    backgroundColor: p.isLight ? 'rgba(153, 27, 27, 0.12)' : 'rgba(239, 68, 68, 0.16)',
+    color: p.isLight ? '#991b1b' : '#fca5a5',
+    border: p.isLight ? '1px solid rgba(153, 27, 27, 0.3)' : '1px solid rgba(239, 68, 68, 0.35)',
+    borderRadius: '8px',
+    padding: '5px 10px',
+    cursor: 'pointer',
+    fontSize: '0.8rem',
+    fontWeight: '700',
+  };
+
+  const exportBtnStyle = {
+    backgroundColor: p.badgeBg,
+    color: p.badgeText,
+    border: `1px solid ${p.badgeBorder}`,
+    borderRadius: '10px',
+    padding: '8px 14px',
+    textDecoration: 'none',
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+  };
+
+  const badgeEmeraldStyle = {
+    padding: '5px 11px',
+    borderRadius: '999px',
+    fontSize: '0.82rem',
+    fontWeight: '700',
+    backgroundColor: p.isLight ? '#dfd0b8' : 'rgba(20, 184, 166, 0.18)',
+    color: p.isLight ? '#2b1a0e' : '#5eead4',
+    border: `1px solid ${p.borderSoft}`,
+    fontVariantNumeric: 'tabular-nums',
+  };
+
+  const badgeAmberStyle = {
+    padding: '5px 11px',
+    borderRadius: '999px',
+    fontSize: '0.82rem',
+    fontWeight: '700',
+    backgroundColor: p.badgeBg,
+    color: p.badgeText,
+    border: `1px solid ${p.badgeBorder}`,
+    fontVariantNumeric: 'tabular-nums',
+  };
 
   if (activeTab === 'refuelings') {
     return (
       <div>
         <div style={styles.headerFlex}>
           <h2 style={styles.pageTitle}>Evidence tankování</h2>
-          <a href={`/api/export/costs.csv${exportQuery}`} style={exportBtnStyle}>📥 Export nákladů (CSV)</a>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <a href={`/api/export/costs.csv${exportQuery}`} style={exportBtnStyle}>📥 Export nákladů (CSV)</a>
+            {onToggleTheme && (
+              <button type="button" onClick={onToggleTheme} style={styles.themeToggleBtn}>
+                {theme === 'dark' ? '☀️ Denní pozadí' : '🌙 Noční pozadí'}
+              </button>
+            )}
+          </div>
         </div>
         <div style={styles.cardGlass}>
           <form onSubmit={onAddRefueling} style={stackStyle}>
@@ -135,12 +169,12 @@ export default function VehicleLogsTabs({
               </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#e2e8f0', cursor: 'pointer', fontSize: '0.92rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: p.textMain, cursor: 'pointer', fontSize: '0.92rem', fontWeight: '600' }}>
                 <input
                   type="checkbox"
                   checked={newRefueling.is_full_tank ?? true}
                   onChange={e => setNewRefueling({ ...newRefueling, is_full_tank: e.target.checked })}
-                  style={{ width: '17px', height: '17px', accentColor: '#10b981' }}
+                  style={{ width: '17px', height: '17px', accentColor: p.accentPrimary }}
                 />
                 <span>Plná nádrž (přesný výpočet spotřeby mezi plnými nádržemi)</span>
               </label>
@@ -163,7 +197,7 @@ export default function VehicleLogsTabs({
                 <span style={styles.itemMeta}> • {r.date} • {r.odometer} km • {r.is_full_tank === false ? 'Částečné' : 'Plná nádrž'}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={styles.itemBadgeEmerald}>{r.price_total} Kč</span>
+                <span style={badgeEmeraldStyle}>{r.price_total} Kč</span>
                 <button type="button" onClick={() => onDeleteRefueling(r.id)} style={deleteBtnStyle} title="Smazat záznam">🗑️</button>
               </div>
             </div>
@@ -179,29 +213,47 @@ export default function VehicleLogsTabs({
       <div>
         <div style={styles.headerFlex}>
           <h2 style={styles.pageTitle}>Servis a údržba</h2>
-          <a href={`/api/export/costs.csv${exportQuery}`} style={exportBtnStyle}>📥 Export nákladů (CSV)</a>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <a href={`/api/export/costs.csv${exportQuery}`} style={exportBtnStyle}>📥 Export nákladů (CSV)</a>
+            {onToggleTheme && (
+              <button type="button" onClick={onToggleTheme} style={styles.themeToggleBtn}>
+                {theme === 'dark' ? '☀️ Denní pozadí' : '🌙 Noční pozadí'}
+              </button>
+            )}
+          </div>
         </div>
 
         <div style={{ ...gridStyle, marginBottom: '18px' }}>
           {intervals.map(item => {
             const isWarning = item.found && ((item.kmLeft !== null && item.kmLeft <= 1500) || (item.daysLeft !== null && item.daysLeft <= 30));
             const isOverdue = item.found && ((item.kmLeft !== null && item.kmLeft < 0) || (item.daysLeft !== null && item.daysLeft < 0));
-            const accent = !item.found ? '#94a3b8' : isOverdue ? '#f87171' : isWarning ? '#fbbf24' : '#34d399';
+            const accent = !item.found
+              ? p.textMuted
+              : isOverdue
+              ? (p.isLight ? '#991b1b' : '#f87171')
+              : isWarning
+              ? (p.isLight ? '#b45309' : '#fbbf24')
+              : (p.isLight ? '#5c3820' : '#2dd4bf');
+
             return (
               <div key={item.key} style={{ ...styles.cardGlass, borderLeft: `4px solid ${accent}` }}>
-                <div style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: '4px' }}>⏱️ Servisní interval: {item.label}</div>
+                <div style={{ fontSize: '0.85rem', color: p.textMuted, fontWeight: '700', marginBottom: '4px' }}>
+                  ⏱️ Servisní interval: {item.label}
+                </div>
                 {item.found ? (
                   <>
-                    <div style={{ fontWeight: '700', color: accent, fontSize: '1.05rem' }}>
-                      {item.kmLeft !== null ? (item.kmLeft >= 0 ? `Zbývá ${item.kmLeft.toLocaleString('cs-CZ')} km` : `Přetaženo o ${Math.abs(item.kmLeft).toLocaleString('cs-CZ')} km`) : `Příští v ${item.nextKm.toLocaleString('cs-CZ')} km`}
+                    <div style={{ fontWeight: '800', color: accent, fontSize: '1.05rem' }}>
+                      {item.kmLeft !== null
+                        ? (item.kmLeft >= 0 ? `Zbývá ${item.kmLeft.toLocaleString('cs-CZ')} km` : `Přetaženo o ${Math.abs(item.kmLeft).toLocaleString('cs-CZ')} km`)
+                        : `Příští v ${item.nextKm.toLocaleString('cs-CZ')} km`}
                       {item.daysLeft !== null ? ` • ${item.daysLeft >= 0 ? `${item.daysLeft} dní` : `${Math.abs(item.daysLeft)} dní po termínu`}` : ''}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '4px' }}>
+                    <div style={{ fontSize: '0.8rem', color: p.textMuted, marginTop: '4px' }}>
                       Naposledy: {item.lastTitle} ({item.lastDate}, {item.lastKm.toLocaleString('cs-CZ')} km)
                     </div>
                   </>
                 ) : (
-                  <div style={{ fontSize: '0.88rem', color: '#cbd5e1' }}>
+                  <div style={{ fontSize: '0.88rem', color: p.textMain }}>
                     Zatím bez záznamu (přidej servis obsahující slovo „{item.keywords[0]}“).
                   </div>
                 )}
@@ -248,7 +300,7 @@ export default function VehicleLogsTabs({
                 <span style={styles.itemMeta}> • {s.date} • {s.mileage} km</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={styles.itemBadgeAmber}>{s.cost} Kč</span>
+                <span style={badgeAmberStyle}>{s.cost} Kč</span>
                 <button type="button" onClick={() => onDeleteService(s.id)} style={deleteBtnStyle} title="Smazat záznam">🗑️</button>
               </div>
             </div>
@@ -260,7 +312,14 @@ export default function VehicleLogsTabs({
 
   return (
     <div>
-      <h2 style={styles.pageTitle}>Doklady, STK a pojištění</h2>
+      <div style={styles.headerFlex}>
+        <h2 style={styles.pageTitle}>Doklady, STK a pojištění</h2>
+        {onToggleTheme && (
+          <button type="button" onClick={onToggleTheme} style={styles.themeToggleBtn}>
+            {theme === 'dark' ? '☀️ Denní pozadí' : '🌙 Noční pozadí'}
+          </button>
+        )}
+      </div>
       <div style={styles.cardGlass}>
         <form onSubmit={onAddDocument} style={stackStyle}>
           <div style={gridStyle}>
@@ -298,7 +357,7 @@ export default function VehicleLogsTabs({
                 <span style={styles.itemMeta}> • do {d.expiry_date} • {d.note || 'Bez poznámky'}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '0.82rem', fontWeight: '600', background: badge.bg, color: badge.color }}>
+                <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '0.82rem', fontWeight: '700', backgroundColor: badge.bg, color: badge.color }}>
                   {badge.text}
                 </span>
                 <button type="button" onClick={() => onDeleteDocument(d.id)} style={deleteBtnStyle} title="Smazat doklad">🗑️</button>

@@ -1,28 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import L from 'leaflet';
-import { styles } from '../styles';
+import { getStyles, getThemePalette } from '../styles';
 
-const boxStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '12px',
-  padding: '14px',
-  borderRadius: '12px',
-  background: 'rgba(255, 255, 255, 0.03)',
-  border: '1px solid rgba(255, 255, 255, 0.08)',
-};
+export default function RouteMapPlanner({
+  startText,
+  destinationText,
+  onStartChange,
+  onDestinationChange,
+  onRouteCalculated,
+  theme = 'dark',
+  styles: externalStyles,
+}) {
+  const styles = externalStyles || getStyles(theme);
+  const p = getThemePalette(theme);
 
-const secBtn = {
-  padding: '8px 12px',
-  borderRadius: '8px',
-  border: '1px solid rgba(148, 163, 184, 0.35)',
-  background: 'rgba(148, 163, 184, 0.12)',
-  color: '#e2e8f0',
-  fontWeight: '600',
-  cursor: 'pointer',
-};
-
-export default function RouteMapPlanner({ startText, destinationText, onStartChange, onDestinationChange, onRouteCalculated }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const layerGroupRef = useRef(null);
@@ -71,22 +62,23 @@ export default function RouteMapPlanner({ startText, destinationText, onStartCha
     if (!group || !map) return;
     group.clearLayers();
     const boundsPoints = [];
+    const routeColor = p.isLight ? '#6f4224' : '#38bdf8';
 
     if (startCoords) {
-      L.circleMarker([startCoords.lat, startCoords.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#10b981', fillOpacity: 1 }).bindTooltip('Start (A)').addTo(group);
+      L.circleMarker([startCoords.lat, startCoords.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#0d9488', fillOpacity: 1 }).bindTooltip('Start (A)').addTo(group);
       boundsPoints.push([startCoords.lat, startCoords.lng]);
     }
     if (endCoords) {
-      L.circleMarker([endCoords.lat, endCoords.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#ef4444', fillOpacity: 1 }).bindTooltip('Cíl (B)').addTo(group);
+      L.circleMarker([endCoords.lat, endCoords.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#dc2626', fillOpacity: 1 }).bindTooltip('Cíl (B)').addTo(group);
       boundsPoints.push([endCoords.lat, endCoords.lng]);
     }
     if (routeGeoJson) {
-      const line = L.geoJSON(routeGeoJson, { style: { color: '#3b82f6', weight: 5, opacity: 0.9 } }).addTo(group);
+      const line = L.geoJSON(routeGeoJson, { style: { color: routeColor, weight: 5, opacity: 0.92 } }).addTo(group);
       if (line.getBounds().isValid()) { map.fitBounds(line.getBounds(), { padding: [30, 30] }); return; }
     }
     if (boundsPoints.length === 1) map.setView(boundsPoints[0], 12);
     else if (boundsPoints.length > 1) map.fitBounds(boundsPoints, { padding: [30, 30] });
-  }, [startCoords, endCoords, routeGeoJson]);
+  }, [startCoords, endCoords, routeGeoJson, p.isLight]);
 
   const geocodePlace = async (query) => {
     const trimmed = (query || '').trim();
@@ -136,25 +128,74 @@ export default function RouteMapPlanner({ startText, destinationText, onStartCha
     setMapStatus('Mapa vyčištěna. Klikni na Start (A) nebo zadej místa.');
   };
 
+  const boxStyle = {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+    padding: '16px',
+    borderRadius: '14px',
+    backgroundColor: p.surfaceSubtle,
+    border: `1px solid ${p.borderSoft}`,
+  };
+
+  const secBtn = {
+    padding: '8px 12px',
+    borderRadius: '8px',
+    border: `1px solid ${p.inputBorder}`,
+    backgroundColor: p.inputBg,
+    color: p.textMain,
+    fontWeight: '700',
+    fontSize: '0.84rem',
+    cursor: 'pointer',
+  };
+
+  const activeModeBtn = {
+    ...styles.primaryButtonInline,
+    padding: '8px 14px',
+    fontSize: '0.84rem',
+  };
+
   return (
     <div style={boxStyle}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
         <div>
-          <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '600' }}>🗺️ Interaktivní mapa a výpočet trasy autem</h4>
-          <p style={{ ...styles.textMuted, margin: '4px 0 0', fontSize: '0.88rem' }}>{mapStatus}</p>
+          <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '800', color: p.textMain }}>
+            🗺️ Interaktivní mapa a výpočet trasy autem
+          </h4>
+          <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: p.textMuted, fontWeight: '500' }}>
+            {mapStatus}
+          </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button type="button" onClick={() => setClickMode('start')} style={clickMode === 'start' ? styles.primaryButton : secBtn}>Klik: Start (A)</button>
-          <button type="button" onClick={() => setClickMode('end')} style={clickMode === 'end' ? styles.primaryButton : secBtn}>Klik: Cíl (B)</button>
-          <button type="button" onClick={() => calculateDrivingRoute(null, null)} disabled={calculating} style={styles.primaryButton} className="btn-glow">
+          <button type="button" onClick={() => setClickMode('start')} style={clickMode === 'start' ? activeModeBtn : secBtn}>
+            Klik: Start (A)
+          </button>
+          <button type="button" onClick={() => setClickMode('end')} style={clickMode === 'end' ? activeModeBtn : secBtn}>
+            Klik: Cíl (B)
+          </button>
+          <button type="button" onClick={() => calculateDrivingRoute(null, null)} disabled={calculating} style={activeModeBtn} className="btn-glow">
             {calculating ? 'Počítám...' : '📏 Vypočítat trasu autem'}
           </button>
-          <button type="button" onClick={clearRoute} style={secBtn}>Vymazat mapu</button>
+          <button type="button" onClick={clearRoute} style={secBtn}>
+            Vymazat mapu
+          </button>
         </div>
       </div>
-      <div ref={mapContainerRef} style={{ height: '320px', width: '100%', borderRadius: '10px', overflow: 'hidden', border: '1px solid rgba(255, 255, 255, 0.12)', zIndex: 1 }} />
+
+      <div
+        ref={mapContainerRef}
+        style={{
+          height: '320px',
+          width: '100%',
+          borderRadius: '10px',
+          overflow: 'hidden',
+          border: `1px solid ${p.borderSoft}`,
+          zIndex: 1,
+        }}
+      />
+
       {routeSummary && (
-        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '0.92rem' }}>
+        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '0.92rem', color: p.textMain }}>
           <span><strong>Vzdálenost autem:</strong> {routeSummary.distanceKm} km</span>
           <span><strong>Odhadovaný čas:</strong> ~{routeSummary.durationMin} min</span>
         </div>

@@ -1,34 +1,9 @@
 import React from 'react';
-import { styles } from '../styles';
+import { getStyles, getThemePalette } from '../styles';
 import RouteMapPlanner from './RouteMapPlanner';
 
 const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '14px' };
 const stackStyle = { display: 'flex', flexDirection: 'column', gap: '16px' };
-
-const deleteBtnStyle = {
-  background: 'rgba(239, 68, 68, 0.15)',
-  color: '#f87171',
-  border: '1px solid rgba(239, 68, 68, 0.35)',
-  borderRadius: '8px',
-  padding: '5px 10px',
-  cursor: 'pointer',
-  fontSize: '0.8rem',
-  fontWeight: '600',
-};
-
-const exportBtnStyle = {
-  background: 'rgba(59, 130, 246, 0.16)',
-  color: '#60a5fa',
-  border: '1px solid rgba(59, 130, 246, 0.35)',
-  borderRadius: '10px',
-  padding: '8px 14px',
-  textDecoration: 'none',
-  fontSize: '0.85rem',
-  fontWeight: '600',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-};
 
 export default function TripsTab({
   vehiclesList,
@@ -40,11 +15,41 @@ export default function TripsTab({
   onDeleteTrip,
   activeVehicleId,
   trips,
+  theme = 'dark',
+  styles: externalStyles,
 }) {
+  const styles = externalStyles || getStyles(theme);
+  const p = getThemePalette(theme);
+
   const targetVehicleId = activeVehicleId || tripVehicleId || '';
   const exportUrl = targetVehicleId
     ? `/api/export/trips.csv?vehicle_id=${encodeURIComponent(targetVehicleId)}`
     : '/api/export/trips.csv';
+
+  const exportBtnStyle = {
+    backgroundColor: p.badgeBg,
+    color: p.badgeText,
+    border: `1px solid ${p.badgeBorder}`,
+    borderRadius: '10px',
+    padding: '8px 14px',
+    textDecoration: 'none',
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+  };
+
+  const deleteBtnStyle = {
+    backgroundColor: p.isLight ? 'rgba(153, 27, 27, 0.1)' : 'rgba(239, 68, 68, 0.15)',
+    color: p.isLight ? '#991b1b' : '#fca5a5',
+    border: p.isLight ? '1px solid rgba(153, 27, 27, 0.28)' : '1px solid rgba(239, 68, 68, 0.35)',
+    borderRadius: '8px',
+    padding: '5px 10px',
+    cursor: 'pointer',
+    fontSize: '0.8rem',
+    fontWeight: '700',
+  };
 
   return (
     <div>
@@ -68,6 +73,8 @@ export default function TripsTab({
                 note: prev.note || `Odhadovaný čas autem: ~${durationMin} min`,
               }));
             }}
+            theme={theme}
+            styles={styles}
           />
 
           <div style={gridStyle}>

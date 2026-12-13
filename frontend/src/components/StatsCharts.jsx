@@ -1,7 +1,10 @@
 import React from 'react';
-import { styles } from '../styles';
+import { getStyles, getThemePalette } from '../styles';
 
-export default function StatsCharts({ refuelings, services, trips }) {
+export default function StatsCharts({ refuelings = [], services = [], trips = [], theme = 'dark', styles: externalStyles }) {
+  const styles = externalStyles || getStyles(theme);
+  const p = getThemePalette(theme);
+
   const fuelTotal = refuelings.reduce((sum, r) => sum + (parseFloat(r.price_total) || 0), 0);
   const serviceTotal = services.reduce((sum, s) => sum + (parseFloat(s.cost) || 0), 0);
   const maxCost = Math.max(fuelTotal, serviceTotal, 1);
@@ -20,14 +23,28 @@ export default function StatsCharts({ refuelings, services, trips }) {
     })
     .join(' ');
 
+  const fuelTopColor = p.isLight ? '#b45309' : '#facc15';
+  const fuelBottomColor = p.isLight ? '#78350f' : '#b45309';
+
+  const serviceTopColor = p.isLight ? '#eab308' : '#fde047';
+  const serviceBottomColor = p.isLight ? '#ca8a04' : '#92400e';
+
+  const lineStroke = p.isLight ? '#6f4224' : '#facc15';
+  const dotFill = p.isLight ? '#b45309' : '#fde047';
+  const pointLabelFill = p.isLight ? '#3b2314' : '#fef3c7';
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginTop: '1.75rem' }}>
       <div style={styles.cardGlass} className="card-hover">
-        <h3 style={{ fontSize: '1.05rem', fontWeight: '600', marginBottom: '0.25rem', color: '#f1f5f9' }}>💸 Náklady: Palivo vs. Servis</h3>
-        <p style={{ fontSize: '0.82rem', color: '#94a3b8', marginBottom: '1rem' }}>Porovnání celkových výdajů v Kč</p>
+        <h3 style={{ fontSize: '1.05rem', fontWeight: '700', marginBottom: '0.25rem', color: p.textMain }}>
+          ☕ Náklady: Palivo vs. Servis
+        </h3>
+        <p style={{ fontSize: '0.82rem', color: p.textMuted, marginBottom: '1rem' }}>
+          Porovnání celkových výdajů v Kč
+        </p>
 
         <svg viewBox="0 0 320 180" style={{ width: '100%', height: '190px', overflow: 'visible' }}>
-          <line x1="20" y1="155" x2="300" y2="155" stroke="rgba(148, 163, 184, 0.25)" strokeWidth="1" />
+          <line x1="20" y1="155" x2="300" y2="155" stroke={p.chartGrid} strokeWidth="1.5" />
 
           <rect
             x="65"
@@ -35,13 +52,22 @@ export default function StatsCharts({ refuelings, services, trips }) {
             width="65"
             height={fuelHeight}
             rx="8"
-            fill="url(#fuelGrad)"
-            style={{ transition: 'all 0.5s ease' }}
+            fill="url(#coffeeFuelGrad)"
+            style={{ transition: 'y 0.45s ease, height 0.45s ease' }}
           />
-          <text x="97" y={Math.max(155 - fuelHeight - 8, 18)} textAnchor="middle" fill="#60a5fa" fontSize="12" fontWeight="600">
+          <text
+            x="97"
+            y={Math.max(155 - fuelHeight - 8, 18)}
+            textAnchor="middle"
+            fill={p.isLight ? '#5c3820' : '#facc15'}
+            fontSize="12"
+            fontWeight="700"
+          >
             {fuelTotal.toFixed(0)} Kč
           </text>
-          <text x="97" y="173" textAnchor="middle" fill="#94a3b8" fontSize="12">Palivo</text>
+          <text x="97" y="173" textAnchor="middle" fill={p.textMuted} fontSize="12" fontWeight="600">
+            Palivo
+          </text>
 
           <rect
             x="190"
@@ -49,37 +75,50 @@ export default function StatsCharts({ refuelings, services, trips }) {
             width="65"
             height={serviceHeight}
             rx="8"
-            fill="url(#serviceGrad)"
-            style={{ transition: 'all 0.5s ease' }}
+            fill="url(#coffeeServiceGrad)"
+            style={{ transition: 'y 0.45s ease, height 0.45s ease' }}
           />
-          <text x="222" y={Math.max(155 - serviceHeight - 8, 18)} textAnchor="middle" fill="#34d399" fontSize="12" fontWeight="600">
+          <text
+            x="222"
+            y={Math.max(155 - serviceHeight - 8, 18)}
+            textAnchor="middle"
+            fill={p.isLight ? '#854d0e' : '#fde047'}
+            fontSize="12"
+            fontWeight="700"
+          >
             {serviceTotal.toFixed(0)} Kč
           </text>
-          <text x="222" y="173" textAnchor="middle" fill="#94a3b8" fontSize="12">Servis</text>
+          <text x="222" y="173" textAnchor="middle" fill={p.textMuted} fontSize="12" fontWeight="600">
+            Servis
+          </text>
 
           <defs>
-            <linearGradient id="fuelGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#3b82f6" />
-              <stop offset="100%" stopColor="#1d4ed8" />
+            <linearGradient id="coffeeFuelGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={fuelTopColor} />
+              <stop offset="100%" stopColor={fuelBottomColor} />
             </linearGradient>
-            <linearGradient id="serviceGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" />
-              <stop offset="100%" stopColor="#047857" />
+            <linearGradient id="coffeeServiceGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={serviceTopColor} />
+              <stop offset="100%" stopColor={serviceBottomColor} />
             </linearGradient>
           </defs>
         </svg>
       </div>
 
       <div style={styles.cardGlass} className="card-hover">
-        <h3 style={{ fontSize: '1.05rem', fontWeight: '600', marginBottom: '0.25rem', color: '#f1f5f9' }}>📈 Poslední zaznamenané jízdy</h3>
-        <p style={{ fontSize: '0.82rem', color: '#94a3b8', marginBottom: '1rem' }}>Délka posledních až 6 jízd v kilometrech</p>
+        <h3 style={{ fontSize: '1.05rem', fontWeight: '700', marginBottom: '0.25rem', color: p.textMain }}>
+          🗺️ Poslední zaznamenané jízdy
+        </h3>
+        <p style={{ fontSize: '0.82rem', color: p.textMuted, marginBottom: '1rem' }}>
+          Délka posledních až 6 jízd v kilometrech
+        </p>
 
         {tripPointsData.length > 0 ? (
           <svg viewBox="0 0 320 180" style={{ width: '100%', height: '190px', overflow: 'visible' }}>
-            <line x1="20" y1="155" x2="300" y2="155" stroke="rgba(148, 163, 184, 0.25)" strokeWidth="1" />
+            <line x1="20" y1="155" x2="300" y2="155" stroke={p.chartGrid} strokeWidth="1.5" />
             <polyline
               fill="none"
-              stroke="#a855f7"
+              stroke={lineStroke}
               strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -90,11 +129,18 @@ export default function StatsCharts({ refuelings, services, trips }) {
               const y = 148 - ((parseFloat(t.distance_km) || 0) / maxKm) * 115;
               return (
                 <g key={t.id || idx}>
-                  <circle cx={x} cy={y} r="5" fill="#c084fc" />
-                  <text x={x} y={Math.max(y - 10, 16)} textAnchor="middle" fill="#e9d5ff" fontSize="11" fontWeight="600">
+                  <circle cx={x} cy={y} r="5" fill={dotFill} />
+                  <text
+                    x={x}
+                    y={Math.max(y - 10, 16)}
+                    textAnchor="middle"
+                    fill={pointLabelFill}
+                    fontSize="11"
+                    fontWeight="700"
+                  >
                     {t.distance_km} km
                   </text>
-                  <text x={x} y="173" textAnchor="middle" fill="#94a3b8" fontSize="10">
+                  <text x={x} y="173" textAnchor="middle" fill={p.textMuted} fontSize="10" fontWeight="600">
                     {t.date ? t.date.slice(5) : `#${idx + 1}`}
                   </text>
                 </g>
@@ -102,7 +148,16 @@ export default function StatsCharts({ refuelings, services, trips }) {
             })}
           </svg>
         ) : (
-          <div style={{ height: '160px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: '0.9rem' }}>
+          <div
+            style={{
+              height: '160px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: p.textMuted,
+              fontSize: '0.9rem',
+            }}
+          >
             Zatím nejsou zadané žádné jízdy pro vykreslení grafu.
           </div>
         )}
