@@ -5,11 +5,13 @@ import AuthView from './components/AuthView';
 import StatsCharts from './components/StatsCharts';
 import VehiclesTab from './components/VehiclesTab';
 import TripsTab from './components/TripsTab';
+import VehicleLogsTabs, { getExpiryBadgeInfo, computeServiceIntervals } from './components/VehicleLogsTabs';
 
-const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '14px' };
-const stackStyle = { display: 'flex', flexDirection: 'column', gap: '16px' };
+const getTodayStr = () => new Date().toISOString().split('T')[0];
 const emptyVehicle = { brand: '', model: '', year: '', vin: '', license_plate: '', engine: '', power_kw: '' };
-const emptyTrip = { title: '', date: '', distance_km: '', start_location: '', destination: '', note: '' };
+const makeEmptyTrip = () => ({ title: '', date: getTodayStr(), distance_km: '', start_location: '', destination: '', note: '' });
+const makeEmptyRefueling = () => ({ date: getTodayStr(), liters: '', price_total: '', odometer: '', is_full_tank: true, note: '' });
+const makeEmptyService = () => ({ title: '', date: getTodayStr(), cost: '', mileage: '', note: '' });
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -32,37 +34,42 @@ export default function App() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const [newTrip, setNewTrip] = useState(emptyTrip);
+  const [newTrip, setNewTrip] = useState(makeEmptyTrip);
   const [newVehicle, setNewVehicle] = useState(emptyVehicle);
   const [vinLoading, setVinLoading] = useState(false);
   const [vinStatus, setVinStatus] = useState('');
   const [lastFetchedVin, setLastFetchedVin] = useState('');
 
-  const [newRefueling, setNewRefueling] = useState({ date: '', liters: '', price_total: '', odometer: '', note: '' });
-  const [newService, setNewService] = useState({ title: '', date: '', cost: '', mileage: '', note: '' });
+  const [newRefueling, setNewRefueling] = useState(makeEmptyRefueling);
+  const [newService, setNewService] = useState(makeEmptyService);
   const [newDocument, setNewDocument] = useState({ doc_type: 'STK', expiry_date: '', note: '' });
 
   const activeVehicleId = selectedVehicleId ?? dashboardData?.selected_vehicle?.id ?? null;
 
   const loadAllData = async (preferredVehicleId = selectedVehicleId) => {
+    let resolvedId = preferredVehicleId;
     try {
       const q = preferredVehicleId ? `?vehicle_id=${encodeURIComponent(preferredVehicleId)}` : '';
       const dashJson = await (await fetch(`/api/dashboard${q}`, { credentials: 'include' })).json();
       if (dashJson.success) {
         setDashboardData(dashJson);
-        const activeId = dashJson.selected_vehicle?.id ?? dashJson.vehicles?.[0]?.id ?? null;
-        setSelectedVehicleId(activeId);
-        if (activeId) setTripVehicleId(prev => prev || activeId);
+        resolvedId = dashJson.selected_vehicle?.id ?? dashJson.vehicles?.[0]?.id ?? null;
+        setSelectedVehicleId(resolvedId);
+        if (resolvedId) setTripVehicleId(prev => prev || resolvedId);
       }
     } catch {}
 
-    for (const [url, setter] of [
-      ['/api/trips', setTrips],
-      ['/api/refuelings', setRefuelings],
-      ['/api/services', setServices],
-      ['/api/documents', setDocuments],
+    const filterQuery = resolvedId ? `?vehicle_id=${encodeURIComponent(resolvedId)}` : '';
+    for (const [key, setter] of [
+      ['trips', setTrips],
+      ['refuelings', setRefuelings],
+      ['services', setServices],
+      ['documents', setDocuments],
     ]) {
-      fetch(url, { credentials: 'include' }).then(r => r.json()).then(d => d.success && setter(d[url.slice(5)])).catch(() => {});
+      fetch(`/api/${key}${filterQuery}`, { credentials: 'include' })
+        .then(r => r.json())
+        .then(d => d.success && setter(d[key]))
+        .catch(() => {});
     }
   };
 
@@ -90,6 +97,13 @@ export default function App() {
   const postJson = async (url, payload) => fetch(url, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(payload),
   });
+
+  const deleteItem = async (url, label) => {
+    if (!window.confirm(`Opravdu chceš smazat ${label}?`)) return;
+    const res = await fetch(url, { method: 'DELETE', credentials: 'include' });
+    if (res.ok) await loadAllData(activeVehicleId);
+    else alert((await res.json().catch(() => ({}))).detail || 'Záznam se nepodařilo smazat.');
+  };
 
   const handleAuthSubmit = async (e) => {
     e.preventDefault(); setErrorMsg('');
@@ -175,14 +189,21 @@ export default function App() {
     const chosenId = tripVehicleId ? Number(tripVehicleId) : activeVehicleId;
     if (!ensureVehicle(chosenId)) return;
     const res = await postJson('/api/trips/add', { ...newTrip, vehicle_id: chosenId, distance_km: parseFloat(newTrip.distance_km) });
-    if (res.ok) { setNewTrip(emptyTrip); await loadAllData(activeVehicleId); alert('Výlet přidán!'); }
+    if (res.ok) { setNewTrip(makeEmptyTrip()); await loadAllData(activeVehicleId); alert('Výlet přidán!'); }
   };
 
   const handleAddRefueling = async (e) => {
     e.preventDefault();
     if (!ensureVehicle()) return;
-    const res = await postJson('/api/refuelings/add', { vehicle_id: activeVehicleId, date: newRefueling.date, liters: parseFloat(newRefueling.liters), price_total: parseFloat(newRefueling.price_total), odometer: parseInt(newRefueling.odometer, 10), note: newRefueling.note || null });
-    if (res.ok) { setNewRefueling({ date: '', liters: '', price_total: '', odometer: '', note: '' }); await loadAllData(activeVehicleId); alert('Tankování přidáno!'); }
+    const res = await postJson('/api/refuelings/add', {
+      vehicle_id: activeVehicleId,
+      date: newRefueling.date,
+      liters: parseFloat(newRefueling.liters),
+      price_total: parseFloat(newRefueling.price_total),
+      odometer: parseInt(newRefueling.odometer, 10),
+      is_full_tank: newRefueling.is_full_tank ?? true,
+    });
+    if (res.ok) { setNewRefueling(makeEmptyRefueling()); await loadAllData(activeVehicleId); alert('Tankování přidáno!'); }
     else alert((await res.json().catch(() => ({}))).detail || 'Nepodařilo se uložit tankování.');
   };
 
@@ -190,7 +211,7 @@ export default function App() {
     e.preventDefault();
     if (!ensureVehicle()) return;
     const res = await postJson('/api/services/add', { vehicle_id: activeVehicleId, title: newService.title, date: newService.date, cost: parseFloat(newService.cost), mileage: parseInt(newService.mileage, 10), note: newService.note || null });
-    if (res.ok) { setNewService({ title: '', date: '', cost: '', mileage: '', note: '' }); await loadAllData(activeVehicleId); alert('Servis přidán!'); }
+    if (res.ok) { setNewService(makeEmptyService()); await loadAllData(activeVehicleId); alert('Servis přidán!'); }
     else alert((await res.json().catch(() => ({}))).detail || 'Nepodařilo se uložit servis.');
   };
 
@@ -227,6 +248,14 @@ export default function App() {
     ['trips', '🗺️ Výlety'], ['services', '🛠️ Servis'], ['documents', '📄 Doklady & STK'],
   ];
 
+  const activeVehicleObj = vehiclesList.find(v => v.id === activeVehicleId);
+  const allDocsForOverview = [
+    ...(activeVehicleObj?.stk_valid_to ? [{ id: 'veh-stk', doc_type: 'STK (z karty vozu)', expiry_date: activeVehicleObj.stk_valid_to }] : []),
+    ...documents,
+  ];
+  const serviceIntervals = computeServiceIntervals(refuelings, services);
+  const exportQuery = activeVehicleId ? `?vehicle_id=${encodeURIComponent(activeVehicleId)}` : '';
+
   return (
     <div style={styles.appContainer}>
       <aside style={styles.sidebar}>
@@ -255,7 +284,19 @@ export default function App() {
       <main style={styles.mainContent} className="animate-fade">
         {activeTab === 'dashboard' && (
           <div>
-            <div style={styles.headerFlex}><h2 style={styles.pageTitle}>Statistiky a přehled</h2><span style={styles.liveBadge}>● Systém aktivní</span></div>
+            <div style={styles.headerFlex}>
+              <h2 style={styles.pageTitle}>Statistiky a přehled</h2>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                {vehiclesList.length > 0 && (
+                  <>
+                    <a href={`/api/export/trips.csv${exportQuery}`} style={{ ...styles.liveBadge, textDecoration: 'none' }}>📥 Kniha jízd CSV</a>
+                    <a href={`/api/export/costs.csv${exportQuery}`} style={{ ...styles.liveBadge, textDecoration: 'none' }}>📥 Náklady CSV</a>
+                  </>
+                )}
+                <span style={styles.liveBadge}>● Systém aktivní</span>
+              </div>
+            </div>
+
             {vehiclesList.length > 0 ? (
               <>
                 <div style={styles.statsGrid}>
@@ -263,6 +304,35 @@ export default function App() {
                   <div style={styles.cardGlass} className="card-hover"><div style={styles.cardHeader}><span style={styles.cardIconEmerald}>💰</span><h3 style={styles.cardTitle}>Celkové náklady</h3></div><p style={styles.cardValueEmerald}>{dashboardData.total_cost} <span style={styles.unit}>Kč</span></p></div>
                   <div style={styles.cardGlass} className="card-hover"><div style={styles.cardHeader}><span style={styles.cardIconPurple}>🚗</span><h3 style={styles.cardTitle}>Aktivní vozidlo</h3></div><p style={styles.cardValueWhite}>{dashboardData.selected_vehicle ? dashboardData.selected_vehicle.name : 'Žádné'}</p></div>
                 </div>
+
+                {(allDocsForOverview.length > 0 || serviceIntervals.some(i => i.found)) && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px', marginBottom: '20px' }}>
+                    {allDocsForOverview.map(d => {
+                      const badge = getExpiryBadgeInfo(d.expiry_date);
+                      return (
+                        <div key={d.id} style={{ ...styles.cardGlass, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px' }}>
+                          <div>
+                            <div style={{ fontWeight: '600', color: '#f8fafc' }}>📄 {d.doc_type}</div>
+                            <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Platnost do {d.expiry_date}</div>
+                          </div>
+                          <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '0.8rem', fontWeight: '700', background: badge.bg, color: badge.color }}>{badge.text}</span>
+                        </div>
+                      );
+                    })}
+                    {serviceIntervals.filter(i => i.found).map(item => (
+                      <div key={item.key} style={{ ...styles.cardGlass, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px' }}>
+                        <div>
+                          <div style={{ fontWeight: '600', color: '#f8fafc' }}>🛠️ {item.label}</div>
+                          <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Příští při {item.nextKm.toLocaleString('cs-CZ')} km</div>
+                        </div>
+                        <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '0.8rem', fontWeight: '700', background: 'rgba(59,130,246,0.2)', color: '#60a5fa' }}>
+                          {item.kmLeft !== null ? `${item.kmLeft.toLocaleString('cs-CZ')} km` : `${item.daysLeft} dní`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <StatsCharts refuelings={refuelings} services={services} trips={trips} />
               </>
             ) : (
@@ -290,91 +360,31 @@ export default function App() {
           <TripsTab
             vehiclesList={vehiclesList} tripVehicleId={tripVehicleId} setTripVehicleId={setTripVehicleId}
             newTrip={newTrip} setNewTrip={setNewTrip} onAddTrip={handleAddTrip} trips={trips}
+            onDeleteTrip={id => deleteItem(`/api/trips/${id}`, 'tento výlet')}
+            activeVehicleId={activeVehicleId}
           />
         )}
 
-        {activeTab === 'refuelings' && (
-          <div>
-            <h2 style={styles.pageTitle}>Evidence tankování</h2>
-            <div style={styles.cardGlass}>
-              <form onSubmit={handleAddRefueling} style={stackStyle}>
-                <div style={gridStyle}>
-                  <div style={styles.inputGroup}><label style={styles.label}>Datum</label><input type="date" value={newRefueling.date} onChange={e => setNewRefueling({ ...newRefueling, date: e.target.value })} style={styles.input} required /></div>
-                  <div style={styles.inputGroup}><label style={styles.label}>Objem (litry)</label><input type="number" step="0.01" placeholder="45.5" value={newRefueling.liters} onChange={e => setNewRefueling({ ...newRefueling, liters: e.target.value })} style={styles.input} required /></div>
-                  <div style={styles.inputGroup}><label style={styles.label}>Celková cena (Kč)</label><input type="number" step="0.01" placeholder="1650" value={newRefueling.price_total} onChange={e => setNewRefueling({ ...newRefueling, price_total: e.target.value })} style={styles.input} required /></div>
-                  <div style={styles.inputGroup}><label style={styles.label}>Stav tachometru (km)</label><input type="number" placeholder="185000" value={newRefueling.odometer} onChange={e => setNewRefueling({ ...newRefueling, odometer: e.target.value })} style={styles.input} required /></div>
-                </div>
-                <div style={styles.inputGroup}><label style={styles.label}>Poznámka</label><input type="text" placeholder="Plná nádrž, Verva Diesel..." value={newRefueling.note} onChange={e => setNewRefueling({ ...newRefueling, note: e.target.value })} style={styles.input} /></div>
-                <div><button type="submit" style={styles.primaryButton} className="btn-glow">Zaznamenat tankování</button></div>
-              </form>
-            </div>
-            <div style={styles.listSection}>
-              {refuelings.map(r => (
-                <div key={r.id} style={styles.listItemCard} className="card-hover">
-                  <div><strong style={styles.itemTitle}>⛽ {r.liters} l</strong><span style={styles.itemMeta}> • {r.date} • {r.odometer} km</span></div>
-                  <span style={styles.itemBadgeEmerald}>{r.price_total} Kč</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'services' && (
-          <div>
-            <h2 style={styles.pageTitle}>Servis a údržba</h2>
-            <div style={styles.cardGlass}>
-              <form onSubmit={handleAddService} style={stackStyle}>
-                <div style={gridStyle}>
-                  <div style={styles.inputGroup}><label style={styles.label}>Co se dělalo</label><input type="text" placeholder="Výměna oleje a filtrů" value={newService.title} onChange={e => setNewService({ ...newService, title: e.target.value })} style={styles.input} required /></div>
-                  <div style={styles.inputGroup}><label style={styles.label}>Datum</label><input type="date" value={newService.date} onChange={e => setNewService({ ...newService, date: e.target.value })} style={styles.input} required /></div>
-                  <div style={styles.inputGroup}><label style={styles.label}>Cena (Kč)</label><input type="number" step="0.01" placeholder="3200" value={newService.cost} onChange={e => setNewService({ ...newService, cost: e.target.value })} style={styles.input} required /></div>
-                  <div style={styles.inputGroup}><label style={styles.label}>Najeto (km)</label><input type="number" placeholder="184500" value={newService.mileage} onChange={e => setNewService({ ...newService, mileage: e.target.value })} style={styles.input} required /></div>
-                </div>
-                <div style={styles.inputGroup}><label style={styles.label}>Poznámka</label><input type="text" placeholder="Castrol 5W-40..." value={newService.note} onChange={e => setNewService({ ...newService, note: e.target.value })} style={styles.input} /></div>
-                <div><button type="submit" style={styles.primaryButton} className="btn-glow">Přidat záznam</button></div>
-              </form>
-            </div>
-            <div style={styles.listSection}>
-              {services.map(s => (
-                <div key={s.id} style={styles.listItemCard} className="card-hover">
-                  <div><strong style={styles.itemTitle}>🛠️ {s.title}</strong><span style={styles.itemMeta}> • {s.date} • {s.mileage} km</span></div>
-                  <span style={styles.itemBadgeAmber}>{s.cost} Kč</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'documents' && (
-          <div>
-            <h2 style={styles.pageTitle}>Doklady, STK a pojištění</h2>
-            <div style={styles.cardGlass}>
-              <form onSubmit={handleAddDocument} style={stackStyle}>
-                <div style={gridStyle}>
-                  <div style={styles.inputGroup}>
-                    <label style={styles.label}>Typ dokladu</label>
-                    <select value={newDocument.doc_type} onChange={e => setNewDocument({ ...newDocument, doc_type: e.target.value })} style={styles.input}>
-                      <option value="STK">STK + Emise</option>
-                      <option value="Povinné ručení">Povinné ručení</option>
-                      <option value="Havarijní pojištění">Havarijní pojištění</option>
-                      <option value="Dálniční známka">Dálniční známka</option>
-                    </select>
-                  </div>
-                  <div style={styles.inputGroup}><label style={styles.label}>Platnost do</label><input type="date" value={newDocument.expiry_date} onChange={e => setNewDocument({ ...newDocument, expiry_date: e.target.value })} style={styles.input} required /></div>
-                  <div style={styles.inputGroup}><label style={styles.label}>Poznámka</label><input type="text" placeholder="Číslo smlouvy, pojišťovna..." value={newDocument.note} onChange={e => setNewDocument({ ...newDocument, note: e.target.value })} style={styles.input} /></div>
-                </div>
-                <div><button type="submit" style={styles.primaryButton} className="btn-glow">Uložit doklad</button></div>
-              </form>
-            </div>
-            <div style={styles.listSection}>
-              {documents.map(d => (
-                <div key={d.id} style={styles.listItemCard} className="card-hover">
-                  <div><strong style={styles.itemTitle}>📄 {d.doc_type}</strong><span style={styles.itemMeta}> • {d.note || 'Bez poznámky'}</span></div>
-                  <span style={styles.itemBadgePurple}>Platné do: {d.expiry_date}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+        {(activeTab === 'refuelings' || activeTab === 'services' || activeTab === 'documents') && (
+          <VehicleLogsTabs
+            activeTab={activeTab}
+            activeVehicleId={activeVehicleId}
+            refuelings={refuelings}
+            services={services}
+            documents={documents}
+            newRefueling={newRefueling}
+            setNewRefueling={setNewRefueling}
+            onAddRefueling={handleAddRefueling}
+            onDeleteRefueling={id => deleteItem(`/api/refuelings/${id}`, 'tento záznam tankování')}
+            newService={newService}
+            setNewService={setNewService}
+            onAddService={handleAddService}
+            onDeleteService={id => deleteItem(`/api/services/${id}`, 'tento servisní záznam')}
+            newDocument={newDocument}
+            setNewDocument={setNewDocument}
+            onAddDocument={handleAddDocument}
+            onDeleteDocument={id => deleteItem(`/api/documents/${id}`, 'tento doklad')}
+          />
         )}
       </main>
       <style>{ANIMATION_CSS}</style>

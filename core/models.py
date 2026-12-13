@@ -66,6 +66,7 @@ class Refueling(Base):
     liters = Column(Numeric(6, 2), nullable=False)
     price_total = Column(Numeric(10, 2), nullable=False)
     odometer = Column(Integer, nullable=False)
+    is_full_tank = Column(Boolean, nullable=False, default=True)
     calculated_consumption = Column(Numeric(4, 2), nullable=True)
 
     vehicle = relationship("Vehicle", back_populates="refuelings")

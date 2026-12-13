@@ -69,6 +69,7 @@ class RefuelingCreate(BaseModel):
     liters: float
     price_total: float
     odometer: int
+    is_full_tank: bool = True
 
 
 # --- VÝLETY ---

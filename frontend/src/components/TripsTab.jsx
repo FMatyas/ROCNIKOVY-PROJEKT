@@ -5,13 +5,54 @@ import RouteMapPlanner from './RouteMapPlanner';
 const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '14px' };
 const stackStyle = { display: 'flex', flexDirection: 'column', gap: '16px' };
 
+const deleteBtnStyle = {
+  background: 'rgba(239, 68, 68, 0.15)',
+  color: '#f87171',
+  border: '1px solid rgba(239, 68, 68, 0.35)',
+  borderRadius: '8px',
+  padding: '5px 10px',
+  cursor: 'pointer',
+  fontSize: '0.8rem',
+  fontWeight: '600',
+};
+
+const exportBtnStyle = {
+  background: 'rgba(59, 130, 246, 0.16)',
+  color: '#60a5fa',
+  border: '1px solid rgba(59, 130, 246, 0.35)',
+  borderRadius: '10px',
+  padding: '8px 14px',
+  textDecoration: 'none',
+  fontSize: '0.85rem',
+  fontWeight: '600',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+};
+
 export default function TripsTab({
-  vehiclesList, tripVehicleId, setTripVehicleId,
-  newTrip, setNewTrip, onAddTrip, trips,
+  vehiclesList,
+  tripVehicleId,
+  setTripVehicleId,
+  newTrip,
+  setNewTrip,
+  onAddTrip,
+  onDeleteTrip,
+  activeVehicleId,
+  trips,
 }) {
+  const targetVehicleId = activeVehicleId || tripVehicleId || '';
+  const exportUrl = targetVehicleId
+    ? `/api/export/trips.csv?vehicle_id=${encodeURIComponent(targetVehicleId)}`
+    : '/api/export/trips.csv';
+
   return (
     <div>
-      <h2 style={styles.pageTitle}>Výlety a kniha jízd</h2>
+      <div style={styles.headerFlex}>
+        <h2 style={styles.pageTitle}>Výlety a kniha jízd</h2>
+        <a href={exportUrl} style={exportBtnStyle}>📥 Export knihy jízd (CSV)</a>
+      </div>
+
       <div style={styles.cardGlass}>
         <form onSubmit={onAddTrip} style={stackStyle}>
           <RouteMapPlanner
@@ -59,7 +100,12 @@ export default function TripsTab({
               <strong style={styles.itemTitle}>🗺️ {t.title}</strong>
               <p style={styles.itemSub}>{t.start_location || '—'} → {t.destination || '—'} <span style={styles.itemMeta}>({t.date})</span></p>
             </div>
-            <span style={styles.itemBadgeBlue}>{t.distance_km} km</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={styles.itemBadgeBlue}>{t.distance_km} km</span>
+              {onDeleteTrip && (
+                <button type="button" onClick={() => onDeleteTrip(t.id)} style={deleteBtnStyle} title="Smazat výlet">🗑️</button>
+              )}
+            </div>
           </div>
         ))}
       </div>
