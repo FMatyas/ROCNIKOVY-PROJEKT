@@ -13,11 +13,11 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from auth_utils import get_password_hash, get_session_user, set_user_session, verify_password
+from backend.auth_utils import get_password_hash, get_session_user, set_user_session, verify_password
 import core.models as models
 from core import crud, schemas
-from database import Base, engine, get_db
-from vin_service import build_technical_items, decode_vin, load_mdcr_config
+from backend.database import Base, engine, get_db
+from backend.vin_service import build_technical_items, decode_vin, load_mdcr_config
 
 load_dotenv()
 Base.metadata.create_all(bind=engine)

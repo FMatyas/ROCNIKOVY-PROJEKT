@@ -1,12 +1,34 @@
 # Citlivé klíče a konfigurace
 .env
+.env.*
+!.env.example
 
 # Databáze
 *.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
 
-# Virtuální prostředí
+# Python
 venv/
 .venv/
-__pycache__/
-frontend/node_modules/
+**/__pycache__/
+*.py[cod]
+
+# Node / Vite
+**/node_modules/
 frontend/dist/
+*.local
+
+# LaTeX (docs/)
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz

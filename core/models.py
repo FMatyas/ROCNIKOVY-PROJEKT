@@ -1,5 +1,5 @@
 from datetime import datetime
-from database import Base
+from backend.database import Base
 from sqlalchemy import (
     Boolean,
     Column,
