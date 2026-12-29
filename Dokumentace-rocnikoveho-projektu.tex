@@ -1,0 +1,734 @@
+\documentclass[12pt, a4paper,
+oneside
+]{report}
+
+
+% --- odstraneni zbytkoveho textu "superiorSup" a pod. ---
+\AtBeginDocument{%
+	% pojistka proti nechtenemu textu nactenemu z aux/toc
+	\immediate\write16{(cleaning stray figureversions output...)}%
+	\let\superiorSup\relax
+	\let\textOsF\relax
+	\let\textTOsF\relax
+	\let\liningLF\relax
+	\let\liningTLF\relax
+	\let\tabularTab\relax
+	\let\proportionalProp\relax
+	\let\tabularmath\relax
+	\let\proportionalmath\relax
+	\let\fontspechyperref\relax
+}
+%% Nutné balíčky a nastavení
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%% Proměnné
+\newcommand\obor{INFORMAČNÍ TECHNOLOGIE} %% -- napiš číslo a název tvého oboru
+\newcommand\kodOboru{18-20-M/01} %% -- napiš číslo a název tvého oboru
+\newcommand\zamereni{se zaměřením na počítačové sítě a programování} %% -- napiš číslo a název tvého oboru
+\newcommand\skola{Střední škola průmyslová a umělecká, Opava} %% vyplň název školy
+\newcommand\trida{IT4} %% vyplň třídu
+\newcommand\jmenoAutora{Matyáš Fiala}  %% vyplň své jméno
+\newcommand\skolniRok{2026/27} %% vyplň rok
+\newcommand\datumOdevzdani{15. 12. 2026} %% vyplň datum odevzdání
+\newcommand\nazevPrace{TrackMyRide -- Webová aplikace pro správu vozidel, jízd, nákladů a provozní dokumentace} %% vyplň název své práce
+
+\title{\nazevPrace} %% -- Název tvé práce
+\author{\jmenoAutora} %% -- tvé jméno
+\date{\datumOdevzdani} %% -- datum odevzdání
+
+\usepackage[top=2.5cm, bottom=2.5cm, left=3.5cm, right=1.5cm]{geometry} %% nastaví okraje, left -- vnitřní okraj, right -- vnější okraj
+
+\usepackage[czech]{babel} %% balík babel pro sazbu v češtině
+\usepackage{fontspec} %% Unicode fonty pro LuaLaTeX / XeLaTeX s plnou českou diakritikou
+\setmainfont{Noto Serif}
+\setsansfont{Noto Sans}
+\setmonofont{Noto Sans Mono}
+
+\usepackage{graphicx} %% balík pro vkládání obrázků
+
+\usepackage{subcaption} %% balík pro vkládání podobrázků
+
+\usepackage{hyperref} %% balíček, který v PDF vytváří odkazy
+
+\linespread{1.25} %% řádkování
+\setlength{\parskip}{0.5em} %% odsazení mezi odstavci
+
+
+\usepackage[pagestyles]{titlesec} %% balíček pro úpravu stylu kapitol a sekcí
+\titleformat{\chapter}[block]{\scshape\bfseries\LARGE}{\thechapter}{10pt}{\vspace{0pt}}[\vspace{-22pt}]
+\titleformat{\section}[block]{\scshape\bfseries\Large}{\thesection}{10pt}{\vspace{0pt}}
+\titleformat{\subsection}[block]{\bfseries\large}{\thesubsection}{10pt}{\vspace{0pt}}
+
+
+\usepackage{tocloft} % Balíček umožní přizpůsobit vzhled tabulky obsahu
+\setlength{\cftbeforechapskip}{0pt}  % Menší rozestup pro kapitoly
+\setlength{\cftbeforesecskip}{0pt}   % Menší rozestup pro sekce
+
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.025pt}
+
+\usepackage{booktabs}
+
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,calc}
+
+%% Balíčky co se můžou hodit :) 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\usepackage{pdfpages} %% Balíček umožňující vkládat stránky z PDF souborů, 
+
+\usepackage{upgreek} %% Balíček pro sazbu stojatých řeckých písmen, třeba u jednotky mikrometr. Například stojaté mí: \upmu, stojaté pí: \uppi
+
+\usepackage{amsmath}    %% Balíčky amsmath a amsfonts 
+\usepackage{amsfonts}   %% pro sazbu matematických symbolů
+\usepackage{esint}     %% pro sazbu různých integrálů (např \oiint)
+\usepackage{mathrsfs}
+
+%% makra pro sazbu matematiky
+\newcommand{\dif}{\mathrm{d}} %% makro pro sazbu diferenciálu, místo toho
+%% abych musel psát '\mathrm{d}' mi stačí napsat '\dif' což je mnohem 
+%% kratší a mohu si tak usnadnit práci
+
+\usepackage{listings}
+\usepackage{xcolor}
+
+\renewcommand{\lstlistingname}{Kód}% Listing -> Algorithm
+\renewcommand{\lstlistlistingname}{Seznam programových kódů}% List of Listings -> List of Algorithms
+
+%% Definice 
+\lstdefinelanguage{JavaScript}{
+	morekeywords=[1]{break, continue, delete, else, for, function, if, in,
+		new, return, this, typeof, var, void, while, with},
+	% Literals, primitive types, and reference types.
+	morekeywords=[2]{false, null, true, boolean, number, undefined,
+		Array, Boolean, Date, Math, Number, String, Object},
+	% Built-ins.
+	morekeywords=[3]{eval, parseInt, parseFloat, escape, unescape},
+	sensitive,
+	morecomment=[s]{/*}{*/},
+	morecomment=[l]//,
+	morecomment=[s]{/**}{*/}, % JavaDoc style comments
+	morestring=[b]',
+	morestring=[b]"
+}[keywords, comments, strings]
+
+
+\lstdefinelanguage[ECMAScript2015]{JavaScript}[]{JavaScript}{
+	morekeywords=[1]{await, async, case, catch, class, const, default, do,
+		enum, export, extends, finally, from, implements, import, instanceof,
+		let, static, super, switch, throw, try},
+	morestring=[b]` % Interpolation strings.
+}
+
+\lstalias[]{ES6}[ECMAScript2015]{JavaScript}
+
+% Nastavení barev
+% Requires package: color.
+\definecolor{mediumgray}{rgb}{0.3, 0.4, 0.4}
+\definecolor{mediumblue}{rgb}{0.0, 0.0, 0.8}
+\definecolor{forestgreen}{rgb}{0.13, 0.55, 0.13}
+\definecolor{darkviolet}{rgb}{0.58, 0.0, 0.83}
+\definecolor{royalblue}{rgb}{0.25, 0.41, 0.88}
+\definecolor{crimson}{rgb}{0.86, 0.8, 0.24}
+
+% Nastavení pro Python
+\lstdefinestyle{Python}{
+	language=Python,
+	backgroundcolor=\color{white},
+	basicstyle=\ttfamily,
+	breakatwhitespace=false,
+	breaklines=false,
+	captionpos=b,
+	columns=fullflexible,
+	commentstyle=\color{mediumgray}\upshape,
+	emph={},
+	emphstyle=\color{crimson},
+	extendedchars=true,  % requires inputenc
+	fontadjust=true,
+	frame=single,
+	identifierstyle=\color{black},
+	keepspaces=true,
+	keywordstyle=\color{mediumblue},
+	keywordstyle={[2]\color{darkviolet}},
+	keywordstyle={[3]\color{royalblue}},
+	literate=%
+	{á}{{\'a}}1 {č}{{\v{c}}}1 {ď}{{\v{d}}}1 {é}{{\'e}}1 {ě}{{\v{e}}}1
+	{í}{{\'i}}1 {ň}{{\v{n}}}1 {ó}{{\'o}}1 {ř}{{\v{r}}}1 {š}{{\v{s}}}1
+	{ť}{{\v{t}}}1 {ú}{{\'u}}1 {ů}{{\r{u}}}1 {ý}{{\'y}}1 {ž}{{\v{z}}}1,		
+	numbers=left,
+	numbersep=5pt,
+	numberstyle=\tiny\color{black},
+	rulecolor=\color{black},
+	showlines=true,
+	showspaces=false,
+	showstringspaces=false,
+	showtabs=false,
+	stringstyle=\color{forestgreen},
+	tabsize=2,
+	title=\lstname,
+	upquote=true  % requires textcomp	
+}
+
+
+\lstdefinestyle{JSES6Base}{
+	backgroundcolor=\color{white},
+	basicstyle=\ttfamily,
+	breakatwhitespace=false,
+	breaklines=false,
+	captionpos=b,
+	columns=fullflexible,
+	commentstyle=\color{mediumgray}\upshape,
+	emph={},
+	emphstyle=\color{crimson},
+	extendedchars=true,  % requires inputenc
+	fontadjust=true,
+	frame=single,
+	identifierstyle=\color{black},
+	keepspaces=true,
+	keywordstyle=\color{mediumblue},
+	keywordstyle={[2]\color{darkviolet}},
+	keywordstyle={[3]\color{royalblue}},
+ literate=%
+{á}{{\'a}}1 {č}{{\v{c}}}1 {ď}{{\v{d}}}1 {é}{{\'e}}1 {ě}{{\v{e}}}1
+{í}{{\'i}}1 {ň}{{\v{n}}}1 {ó}{{\'o}}1 {ř}{{\v{r}}}1 {š}{{\v{s}}}1
+{ť}{{\v{t}}}1 {ú}{{\'u}}1 {ů}{{\r{u}}}1 {ý}{{\'y}}1 {ž}{{\v{z}}}1,		
+	numbers=left,
+	numbersep=5pt,
+	numberstyle=\tiny\color{black},
+	rulecolor=\color{black},
+	showlines=true,
+	showspaces=false,
+	showstringspaces=false,
+	showtabs=false,
+	stringstyle=\color{forestgreen},
+	tabsize=2,
+	title=\lstname,
+	upquote=true  % requires textcomp
+}
+
+\lstdefinestyle{JavaScript}{
+	language=JavaScript,
+	style=JSES6Base,
+}
+\lstdefinestyle{ES6}{
+	language=ES6,
+	style=JSES6Base
+}
+
+\setlength{\headheight}{15pt}
+
+%% Začátek dokumentu
+%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+	
+	\pagestyle{empty}
+	\pagenumbering{Roman}
+
+%% Titulní stránka s informacemi
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	
+	{\sffamily
+		%% Logo školy (vektorová podoba SŠPU Opava) a minimalistické grafické logo projektu TrackMyRide
+		\begin{center}
+			\vspace*{0.015 \textheight}
+			\begin{tikzpicture}[scale=1.0]
+				\definecolor{sspuGray}{HTML}{474A4F}
+				\definecolor{sspuTeal}{HTML}{0E4A5C}
+				\definecolor{sspuCyan}{HTML}{2AB7CA}
+				\definecolor{sspuRose}{HTML}{E6A4A5}
+				\definecolor{sspuLime}{HTML}{B9D66A}
+				\definecolor{sspuMagenta}{HTML}{B72A8A}
+				% Nápis SŠPU s výrazným háčkem nad S
+				\node[anchor=south west, text=sspuGray, font=\sffamily\bfseries\fontsize{36}{38}\selectfont] (sspu) at (0,0.45) {SŠPU};
+				\draw[line width=2.2pt, sspuGray, line cap=round, line join=round] (0.52,2.22) -- (0.82,1.92) -- (1.12,2.22);
+				% Pětidílný barevný pruh pod SŠPU
+				\fill[sspuTeal]    (0.12,0.05) rectangle (0.98,0.38);
+				\fill[sspuCyan]    (0.98,0.05) rectangle (1.84,0.38);
+				\fill[sspuRose]    (1.84,0.05) rectangle (2.70,0.38);
+				\fill[sspuLime]    (2.70,0.05) rectangle (3.56,0.38);
+				\fill[sspuMagenta] (3.56,0.05) rectangle (4.42,0.38);
+				% Název školy vpravo
+				\node[anchor=west, align=left, text=sspuGray, font=\sffamily\fontsize{9.5}{12.5}\selectfont] at (4.72,0.72) {%
+					STŘEDNÍ ŠKOLA PRŮMYSLOVÁ\\
+					A UMĚLECKÁ, OPAVA%
+				};
+			\end{tikzpicture}\\[1.1em]
+			\begin{tikzpicture}[scale=1.0]
+				\definecolor{tmrInk}{HTML}{0F172A}
+				\definecolor{tmrTeal}{HTML}{0D9488}
+				% Čistý minimalistický rám a geometrický pin/trasa
+				\draw[line width=1.2pt, tmrInk] (-3.2,-0.85) -- (3.2,-0.85);
+				\draw[line width=1.8pt, tmrTeal, line cap=round] (-2.5,-0.25) .. controls (-1.1,0.75) and (0.4,-0.55) .. (1.55,0.22);
+				\fill[tmrInk] (-2.5,-0.25) circle (2.8pt);
+				\fill[tmrTeal] (1.55,0.22) circle (3.6pt);
+				\draw[line width=1.2pt, tmrInk] (1.55,0.22) circle (6.2pt);
+				% Typografie
+				\node[anchor=west, text=tmrInk, font=\sffamily\bfseries\fontsize{24}{26}\selectfont] at (-2.55,-0.52) {TMR};
+				\node[anchor=east, text=tmrInk, font=\sffamily\fontsize{8.5}{10}\selectfont] at (3.15,-0.46) {\MakeUppercase{TrackMyRide}};
+				\node[anchor=east, text=tmrTeal, font=\sffamily\fontsize{7}{8.5}\selectfont] at (3.15,-0.71) {TELEMETRIE $\cdot$ NÁKLADY};
+			\end{tikzpicture}
+		\end{center}
+		
+		
+		%% Hlavička práce a její název (viz proměnná \nazev prace)
+		{\bfseries
+			\begin{center}
+				\vspace{0.06 \textheight}
+				\LARGE{ZÁVĚREČNÁ STUDIJNÍ PRÁCE}\\
+				\large{dokumentace}\\
+				\vspace{0.08 \textheight}
+				\LARGE {\nazevPrace}\\
+			\end{center}  
+		}
+		
+		\vspace{0.18 \textheight}
+		\begin{table}[h!]
+			\begin{tabular}{ll}
+				\textbf{Autor:} & \jmenoAutora\\ 
+				\textbf{Obor:} & \kodOboru { } \obor\\
+				\textbf{} & \zamereni\\
+				\textbf{Třída:} & \trida\\
+				\textbf{Školní rok:} & \skolniRok\\
+			\end{tabular}
+			
+		\end{table}		
+	}
+	
+\clearpage %% Zalomení stránky
+
+%% Prohlášení autora
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\noindent{\Large{\bfseries{Prohlášení}}}
+	\vspace{12pt}
+
+	\noindent Prohlašuji, že jsem závěrečnou studijní práci \textbf{\nazevPrace} vypracoval samostatně pod odborným vedením a~s~využitím uvedených informačních zdrojů a literatury. Souhlasím s~jejím zpřístupněním pro studijní a~prezentační účely v~rámci školy.
+
+	\vfill
+	\noindent V~Opavě dne \datumOdevzdani
+	\hfill
+	\begin{tabular}{@{}c@{}}
+		\rule{6cm}{0.4pt} \\
+		\jmenoAutora
+	\end{tabular}
+
+\clearpage %% Zalomení stránky
+
+%% Abstrakt (česky a anglicky)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\noindent{\Large{\bfseries{Abstrakt}}}
+	\vspace{10pt}
+
+	\noindent Práce se zabývá návrhem, implementací a~ověřením webové aplikace \textbf{TrackMyRide}, která sjednocuje správu vozidel, knihou jízd, evidenci tankování, servisních úkonů, platnosti dokladů a~provozních nákladů do jednotného uživatelského prostředí. Klientská část je postavena na knihovně React s~dynamickým přepínáním denního a~nočního barevného motivu, interaktivním plánováním tras na mapě (Leaflet, Nominatim, OSRM) a~načítáním technických údajů vozidel podle kódu VIN včetně rozbalitelného přehledu údajů z~eTechničáku. Backend zajišťuje autentizaci uživatelů, perzistenci dat jednotlivých vozidel a~export výkazů do formátu CSV.
+
+	\vspace{8pt}
+	\noindent\textbf{Klíčová slova:} TrackMyRide, React, webová aplikace, kniha jízd, spotřeba paliva, VIN, eTechničák, Leaflet, OSRM, CSV
+
+	\vspace{28pt}
+
+	\noindent{\Large{\bfseries{Abstract}}}
+	\vspace{10pt}
+
+	\noindent This thesis presents the design, implementation, and verification of the \textbf{TrackMyRide} web application, which consolidates vehicle management, trip logging, refueling records, maintenance history, document validity tracking, and operating costs into a~unified interface. The client application is built with React and features dynamic switching between light and dark themes, interactive route planning on a~map (Leaflet, Nominatim, OSRM), and VIN-based vehicle lookup including an expandable technical certificate overview. The backend provides user authentication, per-vehicle data persistence, and CSV exports.
+
+	\vspace{8pt}
+	\noindent\textbf{Keywords:} TrackMyRide, React, web application, trip log, fuel consumption, VIN, technical certificate, Leaflet, OSRM, CSV
+
+\clearpage %% Zalomení stránky
+
+%% Stránka s generovaným obsahem
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%	
+	
+	\tableofcontents %% Vygeneruje tabulku s obsahem
+
+	\clearpage
+	\pagestyle{fancy}
+	\pagenumbering{arabic} %% Nastavení způsobu číslování stránek
+	\setcounter{page}{1} %% Nastavení počitadla stránek
+
+%% Úvod
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%		
+	\chapter*{Úvod}
+	\addcontentsline{toc}{chapter}{Úvod}
+
+Při dlouhodobém provozu osobního nebo užitkového vozidla vzniká velké množství různorodých informací -- od účtenek za pohonné hmoty a záznamů o servisních prohlídkách přes evidenci soukromých či pracovních jízd až po hlídání termínů pravidelné technické kontroly (STK), měření emisí, povinného ručení, havarijního pojištění a dálničních známek. Pokud jsou tyto údaje roztroušené v poznámkách, tabulkových procesorech nebo papírových složkách, snadno se ztrácí celkový přehled o skutečných provozních nákladech, aktuálním nájezdu vozidla i blížících se úředních nebo servisních lhůtách.
+
+Cílem této závěrečné studijní práce bylo navrhnout, implementovat a otestovat moderní webovou aplikaci \textbf{TrackMyRide}, která všechny klíčové agendy spojené se správou vozidel soustřeďuje do jednoho přehledného a responzivního prostředí. Aplikace umožňuje správu více vozidel s rychlým přepínáním aktivního vozu, automatické doplnění technických parametrů podle sedmnáctimístného kódu VIN včetně rozbalitelného přehledu eTechničáku, plánování automobilových tras na interaktivní mapě, sledování servisních intervalů i expirace dokladů, export výkazů do formátu CSV a přepínání mezi denním a nočním barevným motivem.
+
+Dokumentace je rozdělena do osmi kapitol. První dvě kapitoly popisují celkovou architekturu aplikace, použité technologie, komunikaci s~REST API a zabezpečení uživatelských dat. Následující kapitoly podrobně rozebírají jednotlivé funkční moduly -- správu vozidel a eTechničák, plánovač tras, evidenci tankování, servisu a dokladů i přehled statistik s~exporty. Závěrečné kapitoly se věnují systému barevných motivů, testování a možným směrům dalšího rozvoje projektu.
+
+%% Kapitola 1: Architektura a technologie
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Architektura a technologie}
+\label{chap:architektura}
+
+Systém \textbf{TrackMyRide} je navržen jako moderní dvouvrstvá webová aplikace s~oddělenou klientskou částí vytvořenou v~knihovně React a backendovým REST API. Pro rozšířené možnosti ověřování identity (konkrétně přihlášení prostřednictvím účtu Google přes protokol OAuth2) klientská část doplňkově využívá službu Appwrite. Oddělení prezentační vrstvy od datového a aplikačního serveru zajišťuje dobrou udržovatelnost kódu a umožňuje snadné budoucí rozšíření například o mobilního klienta.
+
+\section{Modulární struktura klientské aplikace}
+\label{sec:struktura_klienta}
+
+Zdrojový kód frontendu je rozdělen do přehledné struktury komponent, kde každý soubor zodpovídá za jasně vymezenou část aplikace:
+
+\begin{itemize}
+	\item \texttt{App.jsx} -- kořenový komponent aplikace, který uchovává sdílený stav (přihlášený uživatel, aktivní záložka, vybrané a rozbalené vozidlo, načtené seznamy jízd, tankování, servisů a dokladů, stavy formulářů a aktuální barevný motiv). Současně zajišťuje komunikaci s~API a předává data i obslužné funkce podřízeným komponentám.
+	\item \texttt{styles.js} -- centrální stylovací modul definující klíčové snímky animací (\texttt{ANIMATION\_CSS}), barevné palety pro denní a noční motiv (\texttt{getThemePalette}) a dynamický generátor stylů (\texttt{getStyles}).
+	\item \texttt{components/AuthView.jsx} -- rozhraní pro přihlášení, registraci nového účtu a spuštění OAuth2 přihlášení přes Google.
+	\item \texttt{components/VehiclesTab.jsx} a \texttt{components/VehicleDetailCard.jsx} -- správa seznamu vozidel, formulář pro přidání nového vozu včetně dekódování VIN, úprava SPZ a rozbalitelný přehled eTechničáku s~vyhledáváním.
+	\item \texttt{components/TripsTab.jsx} a \texttt{components/RouteMapPlanner.jsx} -- kniha jízd propojená s~interaktivní mapou pro zadání startu a cíle a výpočet trasy po silniční síti.
+	\item \texttt{components/VehicleLogsTabs.jsx} -- společný modul obsluhující záložky tankování, servisu a údržby (včetně výpočtu intervalů) a dokladů s~vyhodnocením platnosti.
+	\item \texttt{components/StatsCharts.jsx} -- vykreslování grafických přehledů provozních nákladů, spotřeby a ujetých kilometrů.
+\end{itemize}
+
+\section{Použité technologie a externí služby}
+\label{sec:technologie}
+
+Základ klientské části tvoří \textbf{React (JavaScript ES6+)}, ve kterém je logika řešena pomocí funkčních komponent a standardních hooků (\texttt{useState}, \texttt{useEffect}, \texttt{useMemo} a \texttt{useRef}). Pro autentizaci přes Google je integrováno SDK služby \textbf{Appwrite}. Interaktivní mapy zajišťuje open-source knihovna \textbf{Leaflet} nad mapovými podklady OpenStreetMap; převod názvů míst na souřadnice obstarává služba \textbf{Nominatim} a výpočet skutečné automobilové trasy směrovací engine \textbf{OSRM}.
+
+\section{Životní cyklus dat a správa stavu}
+\label{sec:sprava_stavu}
+
+Po prvotním načtení aplikace v~\texttt{App.jsx} probíhá asynchronní inicializace uživatelské relace. Aplikace nejprve zkusí ověřit, zda existuje aktivní relace ve službě Appwrite (\texttt{account.get()}); pokud ano, vygeneruje JWT a synchronizuje uživatele s~vlastním backendem přes \texttt{/api/auth/appwrite-google}. V~opačném případě se dotáže na standardní aplikační relaci pomocí \texttt{/api/auth/me}. Teprve po úspěšném přihlášení se spustí funkce \texttt{loadAllData}, která nejprve načte přehled (\texttt{/api/dashboard}) a z~něj odvodí aktivní vozidlo (\texttt{activeVehicleId}), a následně paralelně stáhne seznamy jízd, tankování, servisních záznamů a dokladů.
+
+Při jakékoliv mutaci dat (přidání, úprava nebo smazání záznamu) aplikace po potvrzení úspěšné odpovědi od serveru znovu volá \texttt{loadAllData(activeVehicleId)}. Tento přístup zaručuje, že všechny přepočítané metriky na kartách i v~grafech (průměrná spotřeba, celkové náklady, aktuální stav tachometru a servisní intervaly) vždy přesně odpovídají aktuálnímu stavu v~databázi a nedochází k~desynchronizaci mezi jednotlivými záložkami.
+
+%% Kapitola 2: Analýza požadavků a návrh systému
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Analýza požadavků a návrh systému}
+\label{chap:analyza}
+
+Před samotným vývojem aplikace \textbf{TrackMyRide} proběhla analýza běžných potřeb majitelů osobních a menších užitkových vozidel. Cílem bylo navrhnout nástroj, který odstraní roztříštěnost provozních informací mezi papírovými bloky, mobilními poznámkami a tabulkami, a přitom zůstane dostatečně jednoduchý pro každodenní používání v~prohlížeči na počítači i na menších displejích.
+
+\section{Funkční požadavky}
+\label{sec:funkcni_pozadavky}
+
+Mezi základní funkční požadavky stanovené pro první produkční verzi aplikace patří:
+\begin{enumerate}
+	\item \textbf{Správa uživatelského účtu} -- registrace pomocí e-mailu a hesla, standardní přihlášení, alternativní přihlášení přes účet Google (OAuth2) a bezpečné odhlášení ze všech aktivních relací.
+	\item \textbf{Evidence více vozidel} -- možnost založit libovolný počet vozidel pod jedním účtem, přepínat aktivní vozidlo, upravovat registrační značku (SPZ) a mazat nepotřebné záznamy včetně kaskádového odstranění navázaných dat.
+	\item \textbf{Automatické načtení údajů podle VIN} -- po zadání sedmnáctimístného identifikačního čísla vozidla musí aplikace umožnit načtení technických parametrů a údajů z~eTechničáku a předvyplnit formulář nového vozu.
+	\item \textbf{Kniha jízd a plánování trasy} -- zaznamenávání absolvovaných výletů s~podporou výběru počátku a cíle na interaktivní mapě, automatickým výpočtem vzdálenosti po silniční síti a odhadovaného času jízdy.
+	\item \textbf{Evidence tankování a výpočet spotřeby} -- ukládání objemu paliva, celkové ceny, stavu tachometru a informace o plné nádrži za účelem výpočtu průměrné spotřeby a ceny za litr.
+	\item \textbf{Servisní záznamy a hlídání intervalů} -- ukládání provedených údržbových prací s~automatickým vyhodnocením zbývajících kilometrů a dní do další výměny oleje nebo rozvodů.
+	\item \textbf{Evidence dokladů a expirací} -- sledování platnosti STK, měření emisí, povinného ručení, havarijního pojištění a dálničních známek s~barevnou indikací blížícího se konce platnosti.
+	\item \textbf{Statistické přehledy a export dat} -- vizuální znázornění nákladů a spotřeby v~grafech a možnost exportovat knihu jízd i provozní náklady do formátu CSV pro další zpracování.
+\end{enumerate}
+
+\section{Nefunkční požadavky}
+\label{sec:nefunkcni_pozadavky}
+
+Kromě samotných funkcí byly definovány také kvalitativní požadavky na architekturu a uživatelský komfort:
+\begin{itemize}
+	\item \textbf{Bezpečnost a izolace dat} -- žádný uživatel nesmí mít přístup k~vozidlům nebo záznamům jiného uživatele; relační údaje nesmějí být ukládány v~nezabezpečeném úložišti prohlížeče.
+	\item \textbf{Responzivita a čitelnost} -- rozhraní musí být přehledné na širokoúhlých monitorech i menších obrazovkách a musí nabízet volbu světlého i tmavého barevného režimu pro různé světelné podmínky.
+	\item \textbf{Modularita kódu} -- klientská část musí být rozčleněna do logických komponent tak, aby budoucí rozšíření jedné agendy nezasahovalo do neprovázaných částí aplikace.
+	\item \textbf{Odolnost vůči výpadkům externích služeb} -- případná nedostupnost veřejného geocodingu nebo dekodéru VIN nesmí způsobit pád aplikace; uživatel musí mít vždy možnost zadat údaje ručně.
+\end{itemize}
+
+%% Kapitola 3: Návrh databázového modelu
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Návrh databázového modelu}
+\label{chap:databaze}
+
+Datová vrstva aplikace je navržena relačně tak, aby zajišťovala integritu dat mezi uživateli, jejich vozidly a jednotlivými provozními záznamy. Všichni uživatelé vlastní jedno či více vozidel a každý záznam o jízdě, tankování, servisu nebo dokladu je jednoznačně přiřazen konkrétnímu vozidlu pomocí cizího klíče \texttt{vehicle\_id}.
+
+\section{Hlavní entity systému}
+\label{sec:entity}
+
+Datový model tvoří šest hlavních entit:
+\begin{itemize}
+	\item \textbf{Uživatel (\texttt{users})} -- uchovává identifikátor účtu, e-mail, celé jméno, hash hesla (případně identifikátor z~Appwrite při OAuth2 přihlášení) a časová razítka vytvoření účtu.
+	\item \textbf{Vozidlo (\texttt{vehicles})} -- obsahuje název, značku, model, rok výroby, sedmnáctimístný kód VIN, registrační značku (SPZ), motor, výkon v~kW, platnost STK a emisí, surová data ze zdroje eTechničáku a pole strukturovaných technických položek.
+	\item \textbf{Výlet / Jízda (\texttt{trips})} -- eviduje název trasy, datum, ujetou vzdálenost v~kilometrech, místo odjezdu, cíl cesty a volitelnou poznámku.
+	\item \textbf{Tankování (\texttt{refuelings})} -- zaznamenává datum, natankovaný objem v~litrech, celkovou cenu, stav tachometru v~kilometrech, příznak plné nádrže (\texttt{is\_full\_tank}) a poznámku.
+	\item \textbf{Servisní záznam (\texttt{services})} -- ukládá název úkonu, datum provedení, cenu, nájezd při servisu a textovou poznámku.
+	\item \textbf{Doklad (\texttt{documents})} -- sleduje typ dokladu (STK, povinné ručení, havarijní pojištění, dálniční známka apod.), datum konce platnosti a doplňující poznámku.
+\end{itemize}
+
+\begin{table}[h!]
+	\caption{Přehled hlavních relačních vazeb v databázovém modelu aplikace TrackMyRide.}
+	\label{tab:db_vazby}
+	\centering
+	\begin{tabular}{llp{6.5cm}}
+		\toprule
+		Rodičovská tabulka & Podřízená tabulka & Typ vazby a chování při smazání \\
+		\midrule
+		\texttt{users} & \texttt{vehicles} & 1:N -- uživatel vlastní více vozidel \\
+		\texttt{vehicles} & \texttt{trips} & 1:N -- kaskádové smazání jízd vozu \\
+		\texttt{vehicles} & \texttt{refuelings} & 1:N -- kaskádové smazání tankování vozu \\
+		\texttt{vehicles} & \texttt{services} & 1:N -- kaskádové smazání servisů vozu \\
+		\texttt{vehicles} & \texttt{documents} & 1:N -- kaskádové smazání dokladů vozu \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\section{Zabezpečení autentizace a ochrana dat}
+\label{sec:zabezpeceni}
+
+Zabezpečení aplikace \textbf{TrackMyRide} stojí na několika vzájemně se doplňujících vrstvách:
+
+\begin{itemize}
+	\item \textbf{Dvoucestná autentizace a Appwrite JWT} -- uživatel se může přihlásit e-mailem a heslem (\texttt{/api/login}) nebo přes Google OAuth2 ve službě Appwrite. Po ověření přes Appwrite klient vygeneruje krátkodobý token pomocí \texttt{account.createJWT()} a předá jej endpointu \texttt{/api/auth/appwrite-google}, kde backend ověří identitu a založí vlastní aplikační relaci.
+	\item \textbf{Relační cookies (\texttt{credentials: 'include'})} -- veškeré požadavky na vlastní backend se odesílají s~parametrem \texttt{credentials: 'include'}. Přihlašovací údaje ani session tokeny se neukládají v~nechráněném \texttt{localStorage} (čímž se eliminuje riziko odcizení relace přes XSS), ale v~relační cookie řízené serverem. Při odhlášení se ukončí jak backendová relace (\texttt{/api/logout}), tak relace v~Appwrite.
+	\item \textbf{Validace a normalizace vstupů} -- kódy VIN a registrační značky (SPZ) jsou před odesláním zbaveny bílých znaků a převedeny na velká písmena. Číselné údaje (rok výroby, výkon, objem, cena, stav tachometru, vzdálenost) procházejí explicitním převodem přes \texttt{parseInt} a \texttt{parseFloat}, nepovinné prázdné položky se mapují na \texttt{null}.
+	\item \textbf{Ochrana proti XSS a nechtěnému smazání} -- React automaticky escapuje všechny zobrazované textové řetězce, takže vložené poznámky nebo externí data z~eTechničáku nemohou spustit škodlivý skript. Destruktivní operace (\texttt{DELETE}) navíc vyžadují potvrzení uživatelem a na backendu jsou vázány na vlastnictví záznamu.
+\end{itemize}
+
+\subsection{Zpracování chyb a odolnost komunikace}
+\label{sec:zpracovani_chyb}
+
+Každé síťové volání v~klientské aplikaci je obaleno bloky \texttt{try/catch} s~vyhodnocením HTTP stavu odpovědi (\texttt{res.ok}). Pokud server vrátí chybovou odpověď (např. neplatné přihlašovací údaje, chybný formát VIN nebo selhání validace na backendu), klient se pokusí přečíst detailní zprávu z~JSON pole \texttt{detail} a zobrazí ji uživateli v~přehledné podobě bez pádu aplikace. V~případě externích mapových služeb (Nominatim a OSRM) je navíc sledován stav \texttt{calculating}, který během výpočtu zablokuje opakované odeslání stejného požadavku.
+
+%% Kapitola 3: Správa vozidel a eTechničák
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Správa vozidel a eTechničák}
+\label{chap:vozidla}
+
+Modul pro správu vozidel (\texttt{VehiclesTab.jsx} a \texttt{VehicleDetailCard.jsx}) tvoří základ celé aplikace, protože veškeré provozní záznamy se vážou ke konkrétnímu vozidlu. Uživatel může přidávat vozidla ručně nebo zadat sedmnáctimístný identifikační kód VIN. Jakmile délka zadaného VIN dosáhne přesně 17 znaků, aplikace automaticky vyvolá dotaz na endpoint \texttt{/api/etechnicak/<vin>}.
+
+Backend zprostředkuje komunikaci s~externím zdrojem dat bez nutnosti vystavovat přístupové klíče na klientovi a vrátí normalizovaná technická data. Do formuláře nového vozidla se tak předvyplní tovární značka, model, rok výroby, motor, výkon v~kW, platnost STK a emisí i detailní pole \texttt{technical\_items}. Pokud je vráceno datum platnosti STK, předvyplní se zároveň i do formuláře pro uložení nového dokladu.
+
+Každá karta vozidla v~\texttt{VehicleDetailCard.jsx} nabízí tyto funkce:
+\begin{enumerate}
+	\item \textbf{Výběr aktivního vozidla} -- přepne globální kontext aplikace tak, aby všechny ostatní záložky zobrazovaly data vybraného vozu.
+	\item \textbf{Rychlá úprava SPZ} -- pomocí formuláře přímo na kartě lze upravit registrační značku metodou \texttt{PATCH /api/vehicles/<id>}.
+	\item \textbf{Rozbalitelný eTechničák} -- podrobné technické údaje jsou seskupeny do přehledných sekcí (\emph{Identifikace a registrace}, \emph{Doklady a STK}, \emph{Motor a pohon}, \emph{Rozměry a hmotnosti}, \emph{Kola a brzdy}, \emph{Ostatní údaje}) a lze v~nich fulltextově filtrovat podle názvu položky, hodnoty i sekce.
+	\item \textbf{Smazání vozidla} -- odstraní vozidlo včetně všech navázaných jízd, tankování, servisů a dokladů po předchozím potvrzení uživatelem.
+\end{enumerate}
+
+\begin{lstlisting}[style=ES6, caption={Úprava registrační značky vozidla metodou PATCH v App.jsx}]
+const handleUpdateVehicle = async (vehicleId, patchData) => {
+  const payload = { ...patchData };
+  if ('license_plate' in payload) {
+    payload.license_plate = payload.license_plate
+      ? String(payload.license_plate).trim().toUpperCase()
+      : null;
+  }
+  const res = await patchJson(`/api/vehicles/${vehicleId}`, payload);
+  if (res.ok) {
+    await loadAllData(activeVehicleId);
+    return true;
+  }
+  return false;
+};
+\end{lstlisting}
+
+%% Kapitola 4: Výlety a plánovač tras
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Výlety a plánovač tras}
+\label{chap:vylety}
+
+Kniha jízd (\texttt{TripsTab.jsx}) slouží k~evidenci absolvovaných tras a jejich přiřazení ke zvolenému vozidlu. Formulář je úzce propojen s~interaktivní mapovou komponentou \texttt{RouteMapPlanner.jsx}, která využívá knihovnu Leaflet a mapové dlaždice OpenStreetMap.
+
+Uživatel může počáteční bod \emph{Start (A)} a cílový bod \emph{Cíl (B)} nastavit dvěma způsoby: buď přímým textovým zadáním názvu místa (či přesných souřadnic), nebo kliknutím do mapy. Textové dotazy převádí na geografické souřadnice služba Nominatim. Jakmile jsou k~dispozici oba body, odešle se požadavek na směrovací API OSRM, které vrátí přesnou geometrii trasy ve formátu GeoJSON, délku jízdy v~metrech a odhadovaný čas v~sekundách. Vypočítaná vzdálenost a trasa se ihned vykreslí na mapě a hodnoty se automaticky přenesou do formuláře výletu.
+
+\begin{lstlisting}[style=ES6, caption={Výpočet automobilové trasy přes OSRM v RouteMapPlanner.jsx}]
+const res = await fetch(
+  `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`
+);
+const data = await res.json();
+if (data.code === 'Ok' && data.routes?.length) {
+  const route = data.routes[0];
+  const distanceKm = (route.distance / 1000).toFixed(1);
+  const durationMin = Math.round(route.duration / 60);
+  setRouteGeoJson(route.geometry);
+  setRouteSummary({ distanceKm, durationMin });
+  onRouteCalculated?.({ distanceKm, durationMin });
+}
+\end{lstlisting}
+
+\section{Práce s vrstvami mapy a režimy kliknutí}
+\label{sec:mapove_vrstvy}
+
+Komponenta \texttt{RouteMapPlanner.jsx} využívá samostatnou instanci mapy (\texttt{mapInstanceRef}) a skupinu vrstev (\texttt{layerGroupRef}). Při každé změně souřadnic počátku (\texttt{startCoords}), cíle (\texttt{endCoords}) nebo geometrie trasy (\texttt{routeGeoJson}) se vrstva vyčistí a znovu vykreslí včetně značek \emph{Start (A)} a \emph{Cíl (B)}. Následně se pomocí metody \texttt{map.fitBounds} automaticky přizpůsobí přiblížení mapy tak, aby byla celá trasa přehledně viditelná v~rámci okna.
+
+Pro snadné ovládání slouží proměnná \texttt{clickMode} (synchronizovaná přes \texttt{clickStepRef}), která určuje, zda další kliknutí do mapy nastaví počáteční bod A, nebo cílový bod B. Pokud jsou zadány oba body, automatický efekt spustí výpočet trasy bez nutnosti dalšího klikání na tlačítko.
+
+%% Kapitola: Tankování, servis a doklady
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Tankování, servis a doklady}
+\label{chap:provozni_evidence}
+
+Komponenta \texttt{VehicleLogsTabs.jsx} sjednocuje tři klíčové provozní agendy do jednotného rozhraní, které respektuje aktuálně vybrané vozidlo i barevný motiv. Díky sdílení logiky pro výpočet intervalů a kontrolu platnosti dokladů je zajištěno, že stejné výsledky se zobrazují jak v~detailní záložce, tak v~přehledové obrazovce \emph{Přehled}.
+
+\section{Evidence tankování a výpočet spotřeby}
+\label{sec:tankovani}
+
+Při každém tankování uživatel zadává datum, objem natankovaného paliva v~litrech, celkovou cenu v~Kč, aktuální stav tachometru a informaci o tom, zda byla natankována plná nádrž (\texttt{is\_full\_tank}). U každého záznamu aplikace automaticky zobrazuje orientační cenu za litr. Rozlišení plné a částečné nádrže je zásadní pro přesný výpočet průměrné spotřeby v~litrech na 100 kilometrů, protože skutečnou spotřebu lze spolehlivě určit pouze mezi dvěma tankováními do plna.
+
+\section{Servisní intervaly a údržba}
+\label{sec:servisni_intervaly}
+
+Záložka \emph{Servis} slouží k~zaznamenávání všech údržbových a opravárenských zásahů včetně ceny a nájezdu. Pomocná funkce \texttt{computeServiceIntervals} prochází historii tankování i servisů, určuje nejvyšší známý stav tachometru $s_{\text{aktuální}}$ a porovnává jej s~posledním odpovídajícím servisním záznamem. Zbývající kilometry $\Delta s$ do příští plánované výměny se počítají vztahem:
+
+\begin{equation}
+	\Delta s = (s_{\text{poslední}} + \Delta s_{\text{interval}}) - s_{\text{aktuální}}
+	\label{eq:interval_km}
+\end{equation}
+
+kde $\Delta s_{\text{interval}}$ je nastavený interval pro daný typ úkonu (výchozí hodnoty jsou $15\,000\text{ km}$ a $365\text{ dní}$ pro výměnu motorového oleje, respektive $90\,000\text{ km}$ a $1\,825\text{ dní}$ pro výměnu rozvodů). Záporná hodnota $\Delta s$ upozorňuje na překročení servisního intervalu.
+
+\section{Doklady, STK a pojištění}
+\label{sec:doklady}
+
+Záložka \textbf{Doklady, STK a pojištění} sleduje platnost STK, povinného ručení, havarijního pojištění a dálniční známky. Pomocná funkce \texttt{getExpiryBadgeInfo} barevně odlišuje doklady podle počtu zbývajících dní (viz tabulka~\ref{tab:expirace}).
+
+\begin{table}[h!]
+	\caption{Pravidla barevného zvýraznění platnosti dokladů ve funkci \texttt{getExpiryBadgeInfo}.}
+	\label{tab:expirace}
+	\centering
+	\begin{tabular}{llp{6.5cm}}
+		\toprule
+		Zbývající dny & Stav & Vizualizace a význam \\
+		\midrule
+		$< 0$ dní & Prošlé & Červený štítek upozorňující na neplatný doklad \\
+		$0$ až $30$ dní & Brzy končí & Oranžový štítek vyžadující rychlé vyřízení \\
+		$31$ až $60$ dní & Blíží se & Modrý informační štítek pro včasné plánování \\
+		$> 60$ dní & Platné & Zelený štítek označující dlouhodobou platnost \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{lstlisting}[style=ES6, caption={Výpočet zbývajících kilometrů a dní u servisních intervalů v VehicleLogsTabs.jsx}]
+const lastKm = Number(last.mileage) || 0;
+const nextKm = lastKm + rule.kmInterval;
+const kmLeft = currentOdo > 0 ? nextKm - currentOdo : null;
+
+let daysLeft = null;
+if (last.date) {
+  const nextDate = new Date(last.date + 'T00:00:00');
+  nextDate.setDate(nextDate.getDate() + rule.daysInterval);
+  daysLeft = Math.ceil((nextDate - today) / (1000 * 60 * 60 * 24));
+}
+\end{lstlisting}
+
+%% Kapitola: Přehled, grafy a CSV export
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Přehled, grafické statistiky a export dat}
+\label{chap:statistiky_export}
+
+Úvodní záložka \emph{Přehled} poskytuje rychlou orientaci o stavu aktuálně vybraného vozidla bez nutnosti procházet jednotlivé agendy. V~horní části obrazovky jsou zobrazeny klíčové ukazatele (průměrná spotřeba v~\texttt{l/100km}, celkové náklady v~Kč a název aktivního vozidla), na které navazuje přehled platnosti dokladů a blížících se servisních intervalů.
+
+\section{Vizualizace v komponentě StatsCharts}
+\label{sec:stats_charts}
+
+Komponenta \texttt{StatsCharts.jsx} přijímá pole \texttt{refuelings}, \texttt{services} a \texttt{trips} společně s~aktuálním barevným motivem a objektem \texttt{styles}. Díky předávání palety z~\texttt{styles.js} se barvy křivek, os i mřížky grafů automaticky přizpůsobují přepnutí mezi denním a nočním režimem, aby zůstaly vždy dobře čitelné.
+
+\section{Export výkazů do formátu CSV}
+\label{sec:csv_export}
+
+Pro účely účetnictví, zálohování nebo vlastních analýz v~tabulkových procesorech nabízí aplikace v~záhlaví přehledu přímé odkazy na stažení dvou CSV exportů:
+\begin{itemize}
+	\item \textbf{Kniha jízd CSV (\texttt{/api/export/trips.csv})} -- vyexportuje zaznamenané jízdy aktivního vozidla včetně data, názvu výletu, výchozího bodu, cíle, vzdálenosti a poznámky.
+	\item \textbf{Náklady CSV (\texttt{/api/export/costs.csv})} -- souhrnný výpis provozních výdajů (tankování i servis) pro rychlé zpracování celkových nákladů.
+\end{itemize}
+
+Oba odkazy automaticky připojují dotazovací parametr \texttt{vehicle\_id}, takže stažený soubor odpovídá právě zvolenému vozidlu.
+
+%% Kapitola: Vizuální identita a motivy
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Vizuální identita a systém motivů}
+\label{chap:motivy}
+
+Uživatelské rozhraní aplikace \textbf{TrackMyRide} bylo navrženo s~důrazem na čitelnost číselných údajů, přehlednou hierarchii karet a možnost přizpůsobit barevné podání okolnímu osvětlení. Zvolený motiv se ukládá v~\texttt{localStorage} pod klíčem \texttt{tmr\_theme}, takže po obnovení stránky zůstává zachován.
+
+\section{Barevné palety a sjednocení komponent}
+\label{sec:palety}
+
+Všechny barvy pro oba motivy jsou centralizovány v~modulu \texttt{styles.js} ve funkci \texttt{getThemePalette(theme)}. Tím je zajištěno, že jakákoliv úprava kontrastu nebo akcentové barvy se okamžitě promítne do karet, tabulek, formulářů, grafů i barvy vykreslené trasy na mapě. Přehled hlavních barevných tokenů je uveden v~tabulce~\ref{tab:motivy}.
+
+\begin{table}[h!]
+	\caption{Porovnání hlavních barevných tokenů nočního a denního motivu.}
+	\label{tab:motivy}
+	\centering
+	\begin{tabular}{lll}
+		\toprule
+		Token v~\texttt{styles.js} & Noční motiv (\texttt{dark}) & Denní motiv (\texttt{light}) \\
+		\midrule
+		\texttt{bgApp} & \texttt{\#070e1a} & \texttt{\#eadcc7} \\
+		\texttt{surfaceSubtle} & \texttt{\#14243d} & \texttt{\#dcc9ad} \\
+		\texttt{textMain} & \texttt{\#f1f5f9} & \texttt{\#29180c} \\
+		\texttt{textMuted} & \texttt{\#94a3b8} & \texttt{\#5e422c} \\
+		\texttt{accentPrimary} & \texttt{\#0284c7} & \texttt{\#7c4722} \\
+		\texttt{chartSecondary} & \texttt{\#2dd4bf} & \texttt{\#b45309} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\section{Izolace stylů navigace pomocí data-theme}
+\label{sec:data_theme}
+
+Při ladění tmavého a světlého režimu bylo zjištěno, že některé výchozí styly prohlížeče mohou přepisovat pozadí neaktivních tlačítek v~levém postranním menu. Tento problém byl vyřešen přidáním atributu \texttt{data-theme=\{theme\}} na kořenový kontejner aplikace a cílených CSS pravidel v~\texttt{ANIMATION\_CSS} pro selektor \texttt{button.nav-item:not(.nav-active-btn)}, která zajišťují průhledné pozadí, správnou barvu textu i jemný efekt při najetí kurzorem v~obou motivech.
+
+%% Kapitola: Uživatelská příručka
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Uživatelská příručka}
+\label{chap:prirucka}
+
+Tato kapitola shrnuje základní pracovní postup pro běžného uživatele aplikace \textbf{TrackMyRide}:
+
+\begin{enumerate}
+	\item \textbf{Registrace a přihlášení} -- na úvodní obrazovce se lze přihlásit e-mailem a heslem, vytvořit nový účet nebo využít tlačítko pro přihlášení přes účet Google.
+	\item \textbf{Přidání prvního vozidla} -- po přihlášení přejde uživatel do záložky \emph{Vozidla}, zadá sedmnáctimístný VIN (údaje se načtou automaticky) nebo vyplní parametry ručně, doplní SPZ a vozidlo uloží.
+	\item \textbf{Zaznamenání tankování a servisu} -- v~záložkách \emph{Tankování} a \emph{Servis} doplňuje uživatel nové záznamy včetně aktuálního stavu tachometru; přehled automaticky přepočítá průměrnou spotřebu i zbývající kilometry do dalšího servisu.
+	\item \textbf{Plánování a uložení výletu} -- v~záložce \emph{Výlety} zadá počátek a cíl textově nebo kliknutím do mapy. Trasa se vypočítá přes OSRM a distance se přenese do formuláře.
+	\item \textbf{Hlídání dokladů a export} -- v~záložce \emph{Doklady \& STK} vloží data platnosti dokladů; na úvodním přehledu může kdykoliv stáhnout aktuální CSV výkaz jízd nebo nákladů.
+\end{enumerate}
+
+%% Kapitola: Testování a další rozvoj
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Testování a další rozvoj}
+\label{chap:zaver}
+
+Během vývoje byla průběžně ověřována funkčnost všech hlavních částí aplikace: přihlášení e-mailem i přes Google (Appwrite OAuth2), zakládání a mazání vozidel, automatické dekódování VIN, rozbalení a vyhledávání v~eTechničáku, plánování trasy na mapě přes Nominatim a OSRM, ukládání tankování, servisů a dokladů i přepínání mezi denním a nočním motivem.
+
+Mezi současná omezení patří závislost mapového plánovače na dostupnosti veřejných služeb Nominatim a OSRM, pevně nastavené výchozí servisní intervaly (olej 15\,000\,km, rozvody 90\,000\,km) a používání nativních dialogů prohlížeče (\texttt{alert} a \texttt{window.confirm}).
+
+V~dalších verzích projektu by bylo vhodné tato omezení postupně odstranit -- přidat uživatelsky konfigurovatelné servisní intervaly pro každé vozidlo zvlášť, zavést vlastní modální okna a notifikace v~designu aplikace, doplnit automatická e-mailová upozornění na blížící se expiraci dokladů a rozšířit statistiky o srovnání nákladů mezi jednotlivými měsíci nebo vozidly.
+
+%% Literatura
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{thebibliography}{99}
+	\bibitem{sablonaSOC} DOKULIL, Jakub. \textit{Šablona pro psaní SOČ v programu \LaTeX} [online]. Brno, 2020 [cit. 2026-12-15]. Dostupné z: \url{https://github.com/Kubiczek36/SOC_sablona}
+	\bibitem{reactDocs} \textit{React Documentation} [online]. Meta, 2026 [cit. 2026-12-15]. Dostupné z: \url{https://react.dev/}
+	\bibitem{leafletDocs} \textit{Leaflet -- an open-source JavaScript library for interactive maps} [online]. [cit. 2026-12-15]. Dostupné z: \url{https://leafletjs.com/}
+	\bibitem{osrmDocs} \textit{Project OSRM -- Open Source Routing Machine} [online]. [cit. 2026-12-15]. Dostupné z: \url{http://project-osrm.org/}
+	\bibitem{nominatimDocs} \textit{Nominatim Documentation} [online]. OpenStreetMap Foundation [cit. 2026-12-15]. Dostupné z: \url{https://nominatim.org/release-docs/latest/}
+	\bibitem{appwriteDocs} \textit{Appwrite Account Documentation} [online]. Appwrite [cit. 2026-12-15]. Dostupné z: \url{https://appwrite.io/docs}
+\end{thebibliography}
+
+%% Seznam tabulek a výpisů kódu
+\listoftables
+\lstlistoflistings
+
+%% Přílohy
+\appendix
+\titleformat{\chapter}[block]{\bfseries\LARGE}{Příloha \thechapter}{10pt}{\vspace{0pt}}[\vspace{-22pt}]
+
+\chapter{Struktura datového objektu vozidla}
+\label{app:objekt_vozidla}
+
+Výchozí struktura objektu nového vozidla v~souboru \texttt{App.jsx}, která se využívá při inicializaci formuláře i před vyplněním dat z~endpointu \texttt{/api/etechnicak/<vin>}:
+
+\begin{lstlisting}[style=JavaScript, caption={Výchozí struktura objektu nového vozidla v App.jsx}]
+const emptyVehicle = {
+  brand: '',
+  model: '',
+  year: '',
+  vin: '',
+  license_plate: '',
+  engine: '',
+  power_kw: '',
+  stk_valid_to: '',
+  emissions_valid_to: '',
+  raw_mdcr: null,
+  technical_items: [],
+};
+\end{lstlisting}
+
+\end{document}
